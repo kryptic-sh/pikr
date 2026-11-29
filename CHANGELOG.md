@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-11-29
+
 ### Added
 
 - pikr is published on crates.io, so `cargo install --locked pikr` builds the
@@ -1649,7 +1651,8 @@ and this project adheres to
 - Verbose frame-callback / redraw-tick `log::debug!` traces in the winit fork —
   they were diagnostic for the Epic 4 hang, no longer load-bearing.
 
-[Unreleased]: https://github.com/kryptic-sh/pikr/compare/v0.10.2...main
+[Unreleased]: https://github.com/kryptic-sh/pikr/compare/v0.10.3...main
+[0.10.3]: https://github.com/kryptic-sh/pikr/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/kryptic-sh/pikr/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/kryptic-sh/pikr/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/kryptic-sh/pikr/compare/v0.9.8...v0.10.0
