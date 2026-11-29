@@ -24,8 +24,39 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  # Which check jobs this run needs. A pull request runs the jobs whose
+  # inputs its changed files touch (.github/scripts/ci-scope.py has the
+  # rules, and the run summary lists every job with why it ran or skipped);
+  # every other event runs them all, so main and tags are checked in full
+  # before the release jobs read the results.
+  changes:
+    name: choose jobs
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # The merge commit and its first parent, the base it merges into.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+      - run: python3 .github/scripts/ci-scope.py --self-test
+      # --no-renames: a move lists the path it left as well as the one it
+      # took, so a file moved out of a crate still selects the crate's jobs.
+      - id: scope
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            run=$(git diff --no-renames --name-only HEAD^1 HEAD | python3 .github/scripts/ci-scope.py)
+          else
+            run=$(python3 .github/scripts/ci-scope.py --all "a $GITHUB_EVENT_NAME run checks everything")
+          fi
+          echo "$run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   fmt:
     name: rustfmt
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['fmt']
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -39,6 +70,8 @@ jobs:
 
   prettier:
     name: prettier (markdown, workflows)
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['prettier']
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -53,6 +86,8 @@ jobs:
 
   clippy:
     name: clippy ${{ matrix.os }}
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['clippy']
     strategy:
       fail-fast: false
       matrix:
@@ -83,6 +118,8 @@ jobs:
 
   deny:
     name: cargo-deny
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['deny']
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -93,6 +130,8 @@ jobs:
 
   machete:
     name: cargo-machete
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['machete']
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -100,6 +139,8 @@ jobs:
 
   test:
     name: test ${{ matrix.os }}
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['test']
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -129,12 +170,15 @@ jobs:
 
   smoke:
     name: smoke ${{ matrix.os }}
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['smoke']
     # CLI-only smoke: build pikr in release, run `--version` and `--help`,
     # assert exit 0. Catches link errors, missing runtime libs (VCRUNTIME on
     # Windows, dyld load on macOS) and panic-on-init bugs
-    # without standing up a display server. Runs on every PR push, so a
-    # crash that only manifests on macOS/Windows fails review BEFORE merge —
-    # filling the gap between Linux-only `test` and the no-runtime build matrix.
+    # without standing up a display server. Runs on every PR that touches
+    # what builds pikr, so a crash that only manifests on macOS/Windows fails
+    # review BEFORE merge — filling the gap between `test`, which never runs
+    # a release binary, and the no-runtime build matrix.
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -200,6 +244,8 @@ jobs:
 
   e2e:
     name: e2e keyboard
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['e2e']
     runs-on: ubuntu-latest
     # Required gate for the release pipeline (`build` needs this job) —
     # a failure here blocks packaging and publishing. The two dmenu
@@ -228,7 +274,8 @@ jobs:
     # This job deliberately FAILS the workflow when pikr is slow: the 500 ms
     # gate (same as the usable-startup target) is a regression tripwire.
     runs-on: ubuntu-latest
-    needs: [test]
+    needs: [changes, test]
+    if: fromJSON(needs.changes.outputs.run)['startup-gate']
     steps:
       - uses: actions/checkout@v6
       # lavapipe via `mesa-vulkan-drivers` is the Vulkan driver on GPU-less
@@ -250,6 +297,53 @@ jobs:
         # asserts it is within 500 ms; `--nocapture` surfaces the perf
         # markers it parses out of pikr's RUST_LOG output.
         run: cargo test --release --test startup_gate -- --nocapture
+
+  # One check that sums the run up: it fails when a chosen job did not
+  # succeed, an unchosen one ran, or its needs and ci-scope.py's JOBS
+  # disagree, and writes the table to the run summary.
+  ci-result:
+    name: CI result
+    needs:
+      [
+        changes,
+        fmt,
+        prettier,
+        clippy,
+        deny,
+        machete,
+        test,
+        smoke,
+        e2e,
+        startup-gate,
+      ]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+          RUN: ${{ needs.changes.outputs.run }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          if needs.pop("changes")["result"] != "success":
+              sys.exit("choose jobs did not succeed, so no job was chosen")
+          run = json.loads(os.environ["RUN"])
+          bad = sorted(set(needs) ^ set(run))
+          if bad:
+              sys.exit(f"ci-result's needs and ci-scope.py's JOBS differ: {bad}")
+          rows, failed = [], False
+          for job, need in needs.items():
+              want = "success" if run[job] else "skipped"
+              ok = need["result"] == want
+              failed |= not ok
+              rows.append(f"| `{job}` | {want} | {need['result']} | {'ok' if ok else 'FAILED'} |")
+          table = "\n".join(["### CI result", "", "| job | wanted | got | |", "| --- | --- | --- | --- |", *rows])
+          print(table)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(table + "\n")
+          sys.exit(1 if failed else 0)
+          PY
 
   build:
     name: Build ${{ matrix.target }}
