@@ -298,6 +298,26 @@ jobs:
         # markers it parses out of pikr's RUST_LOG output.
         run: cargo test --release --test startup_gate -- --nocapture
 
+  # The crates.io dry run: packages the `pikr` crate as `cargo publish`
+  # would upload it and builds that package on its own, so a file left
+  # out of the package or a dependency crates.io cannot resolve fails here
+  # on main, not at tag time with the GitHub release already out.
+  crate-package:
+    name: crates.io package (dry run)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+          cache: false
+      - run: rustup update --no-self-update stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: crate-package
+      - run: cargo publish -p pikr --locked --dry-run
+
   # One check that sums the run up: it fails when a chosen job did not
   # succeed, an unchosen one ran, or its needs and ci-scope.py's JOBS
   # disagree, and writes the table to the run summary.
@@ -349,11 +369,23 @@ jobs:
     name: Build ${{ matrix.target }}
     # Every quality gate must be green before packaging and publishing:
     # test, fmt, prettier, clippy (all OSes), deny, machete, smoke (all OSes), the
-    # keyboard e2e suite, and the startup time gate. A failure anywhere
-    # skips this job, which cascades to nfpm → publish-github-release →
-    # aur/brew/scoop, so deploy fails closed.
+    # keyboard e2e suite, the startup time gate, and the crates.io package
+    # build. A failure anywhere skips this job, which cascades to nfpm →
+    # publish-github-release → crates.io/aur/brew/scoop, so deploy fails
+    # closed.
     needs:
-      [test, fmt, prettier, clippy, deny, machete, smoke, e2e, startup-gate]
+      [
+        test,
+        fmt,
+        prettier,
+        clippy,
+        deny,
+        machete,
+        smoke,
+        e2e,
+        startup-gate,
+        crate-package,
+      ]
     # Skipped on PRs only — runs on every main push + tag + manual
     # dispatch so packaging-code bugs surface BEFORE a release is cut.
     if: github.event_name != 'pull_request'
@@ -501,7 +533,18 @@ jobs:
   build-musl:
     name: Build x86_64-unknown-linux-musl (Alpine)
     needs:
-      [test, fmt, prettier, clippy, deny, machete, smoke, e2e, startup-gate]
+      [
+        test,
+        fmt,
+        prettier,
+        clippy,
+        deny,
+        machete,
+        smoke,
+        e2e,
+        startup-gate,
+        crate-package,
+      ]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     container: alpine:latest
@@ -715,6 +758,37 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Publishes the `pikr` crate. `crate-package` already built the packaged
+  # crate on this commit before `build` could start. The probe makes a
+  # re-run through manual dispatch skip a version crates.io already has,
+  # as the other publish jobs skip what is already published.
+  #
+  # Required org secret: CARGO_REGISTRY_TOKEN, a crates.io API token with
+  # publish rights for `pikr`.
+  publish-crates:
+    name: Publish pikr to crates.io
+    needs: [publish-github-release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+          cache: false
+      - run: rustup update --no-self-update stable
+      - name: Publish pikr unless crates.io has this version
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          # crates.io refuses requests without a User-Agent.
+          if curl -fsS -A "pikr-release-ci" -o /dev/null "https://crates.io/api/v1/crates/pikr/${VERSION}"; then
+            echo "::notice::pikr@${VERSION} is already on crates.io, skipping"
+            exit 0
+          fi
+          cargo publish -p pikr --locked
 
   # AUR auto-publish for `pikr-bin`. Pulls the just-uploaded tarball
   # checksums off the release, renders pkg/aur/PKGBUILD-bin.in,

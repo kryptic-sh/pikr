@@ -59,7 +59,10 @@ yay -S pikr-bin
 # macOS / Linuxbrew
 brew install kryptic-sh/tap/pikr
 
-# Build from source
+# crates.io (builds the release from source)
+cargo install --locked pikr
+
+# Build from main
 cargo install --git https://github.com/kryptic-sh/pikr pikr
 ```
 

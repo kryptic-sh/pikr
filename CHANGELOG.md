@@ -8,6 +8,12 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- pikr is published on crates.io, so `cargo install --locked pikr` builds the
+  release from source. Every tagged release publishes it there, and every push
+  to main checks the crate packages and builds as crates.io would receive it.
+
 ## [0.10.2] - 2026-11-29
 
 ### Changed

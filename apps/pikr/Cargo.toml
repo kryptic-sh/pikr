@@ -11,6 +11,9 @@ authors.workspace = true
 readme = "../../README.md"
 keywords = ["launcher", "picker", "rofi", "wayland", "vim"]
 categories = ["command-line-utilities", "gui"]
+# The integration tests drive the workspace's scripts and a built binary
+# from the repository, so they cannot run from the published package.
+exclude = ["tests/"]
 
 [[bin]]
 name = "pikr"
