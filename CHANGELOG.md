@@ -8,6 +8,15 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- pikr builds on crcbl 0.22.0 (from 0.20.0). On Wayland, the geometry that goes
+  with a new size (a configure's resize, a new buffer scale, the panel's input
+  region) is now committed with the first frame drawn at that size, rather than
+  with whatever frame came next, which could show the old frame stretched or a
+  new scale applied to an old buffer. JPEG icons are now turned upright from
+  their EXIF orientation, as a browser shows them.
+
 ## [0.10.1] - 2026-11-17
 
 ### Changed

@@ -134,9 +134,9 @@ dependencies = [
 
 [[package]]
 name = "anyhow"
-version = "1.0.104"
+version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
+checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "arboard"
@@ -154,12 +154,6 @@ dependencies = [
  "windows-sys",
  "x11rb",
 ]
-
-[[package]]
-name = "arrayvec"
-version = "0.7.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
 name = "ash"
@@ -427,9 +421,9 @@ dependencies = [
 
 [[package]]
 name = "bstr"
-version = "1.13.1"
+version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6bb31b46c14244e20ee9984b11bf5c992b91fb6939fea616e3512c8baecdbe5f"
+checksum = "a680398c10c7bc0488067c4612226ea905a85f607134b69f3068d505d58c4214"
 dependencies = [
  "memchr",
  "regex-automata",
@@ -464,9 +458,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.11.2"
+version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33ef9e3e8154a45c7a95cff4c1299702106ad94062d7bb85fdc5d3a5afd91d45"
+checksum = "95e45cf2980b2d467be49a9ed942c9179b701063a7ca3d037de7ee9bd67f8d66"
 dependencies = [
  "find-msvc-tools",
  "shlex",
@@ -480,9 +474,9 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "clap"
-version = "4.6.7"
+version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa8876b300ab35ba921adea3dfd70157a46249b33f95c9084ae5709785478946"
+checksum = "50066ca966813ca8957ee15361752f19424a8ff620dbe9c8993d9f99d99b04b3"
 dependencies = [
  "clap_builder",
  "clap_derive",
@@ -490,9 +484,9 @@ dependencies = [
 
 [[package]]
 name = "clap_builder"
-version = "4.6.7"
+version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec0797fb7aeb1406c84efac526901f7ec3ead2124f946b494e72879d4b54704d"
+checksum = "a0ed97c96ef4efb3cc84e09fa388df4463e7cc3224ec38d7b1d9e45749333590"
 dependencies = [
  "anstream",
  "anstyle",
@@ -502,9 +496,9 @@ dependencies = [
 
 [[package]]
 name = "clap_derive"
-version = "4.6.7"
+version = "4.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9c751b79415d4e559e3d1fcf128e09e720eb673a06d26cf6f392d37d75b66e0"
+checksum = "b4c174f11f949b9ca8c60580925e282b9cbd5454750e506f08648b2038080cd7"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -514,9 +508,9 @@ dependencies = [
 
 [[package]]
 name = "clap_lex"
-version = "1.1.1"
+version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
+checksum = "e0921b3876b3a1df8a1c9f912e7f94342458022c2e84288015893d83c4d62a79"
 
 [[package]]
 name = "clipboard-win"
@@ -559,21 +553,22 @@ dependencies = [
 
 [[package]]
 name = "crc32fast"
-version = "1.5.5"
+version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b929dd2a135771f40afabd1073f85eed59c800b7c61901e5c254270497dad64"
+checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
 dependencies = [
  "cfg-if",
 ]
 
 [[package]]
 name = "crcbl-app"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8dc4eeb8f55255f136269cae2adc23533b6680cea9b8b3701d6bd925e4e956b4"
+checksum = "42d0e2fdb87de6044f16c4ca0a2bf6f6bbc4e100fe6991be056e41fd67a42649"
 dependencies = [
  "crcbl-core",
  "crcbl-dx12",
+ "crcbl-error",
  "crcbl-hal",
  "crcbl-mtl",
  "crcbl-shell",
@@ -582,20 +577,19 @@ dependencies = [
  "crcbl-webgpu",
  "glam",
  "log",
- "thiserror",
 ]
 
 [[package]]
 name = "crcbl-console"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "afbb70691f6a7362dc042a4ead7b5e709293d0aece6488ba5a3f8ada1dcf36a4"
+checksum = "0d4644887e5fe8b35d7a4f6dac4947cfa7b0edae6aabe5e5167107c04b7d97a8"
 
 [[package]]
 name = "crcbl-core"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3ede222d949b3c1973bf0e34f859015ddf133b308baeea47a533e2a1d865ec4"
+checksum = "2e806bc6dd1fdf744fcd4f8ff098df26b5908cc6f0d8131ac3d788ab78ab1832"
 dependencies = [
  "bitflags",
  "crcbl-console",
@@ -605,9 +599,9 @@ dependencies = [
 
 [[package]]
 name = "crcbl-dcomp"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01ecd5752ddaf433ab3116a788c8b599cba9cc95ebbeef9ac8b4575928619c26"
+checksum = "073fdff36a63eabdef5512bf8ab28c806d13dc140033762d1f87e44a781b83b6"
 dependencies = [
  "crcbl-core",
  "crcbl-hal",
@@ -616,9 +610,9 @@ dependencies = [
 
 [[package]]
 name = "crcbl-dx12"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "37b3756b3362481358d08df768daed456bc9db69361c5ba9b400d994c391cc8a"
+checksum = "e742b41a6e69352c592c1cfb7cd74bcef617a09bf07a4956ca0d43b9d5f60ff5"
 dependencies = [
  "crcbl-core",
  "crcbl-dcomp",
@@ -628,10 +622,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "crcbl-font"
-version = "0.20.0"
+name = "crcbl-error"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a4c2c671a112c14436f5866b886d01e83515900caf88895df57deaff2bc4fe7"
+checksum = "a43957ad3604e0eb1b4f933ac7a36f14005ddb737d4f429588a5929388bbcdc2"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "crcbl-font"
+version = "0.22.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4c3f9040323a570779a567f03cec91eaaaf05dd3947f2584caa993c59ab63e0c"
 dependencies = [
  "memmap2",
  "skrifa",
@@ -639,48 +644,48 @@ dependencies = [
 
 [[package]]
 name = "crcbl-frame"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9290f10f2c49f59343730c02fa890aa252a3dea6658518d46dc1a1c643f2f391"
+checksum = "b7562c309f1ffce06c047e7c1bee8a6b58a137ff1f31d48350c240ac1191290a"
 dependencies = [
  "bytemuck",
  "crcbl-core",
+ "crcbl-error",
  "crcbl-hal",
  "crcbl-shaders",
  "crcbl-ui",
- "thiserror",
 ]
 
 [[package]]
 name = "crcbl-hal"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1d8fb237e12f95eab224fb1699bf86589e8467fc2dca32681564eeac2797a27"
+checksum = "e2ce310a5c923938de8ff4919ce2f385f93fa59f699c7cb8fd747ae343728328"
 dependencies = [
  "bitflags",
  "crcbl-core",
- "thiserror",
+ "crcbl-error",
 ]
 
 [[package]]
 name = "crcbl-image"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54582b8f4f4e554a3530557dafb93685c415f35618d90833fbc573b16e33f1a2"
+checksum = "f35ba713d78f834f0f7165c16bc93d28b19dd119848937e0eda41fbd8d89f460"
 dependencies = [
+ "crcbl-error",
  "crcbl-font",
  "harfrust",
  "png",
  "skrifa",
- "thiserror",
  "unicode-bidi",
 ]
 
 [[package]]
 name = "crcbl-mtl"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7dfa9d4ce3bbf5e2b101a3df57d95dc40515dcf7a1dd802bbc9fc5e9c7e22bc0"
+checksum = "c2aed5adbcf49ee1d506234aade4350d7267957e014bb35f99b2689a07e14be0"
 dependencies = [
  "block2",
  "crcbl-core",
@@ -694,20 +699,20 @@ dependencies = [
 
 [[package]]
 name = "crcbl-reflect"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74a6ef4b05d770e0788ef9cdc27a15ee86154e05d5416fe10c9e1f607a4f09d9"
+checksum = "697e8438fc4a68ed8540fc33d7289060cbb7e383f9ece56141c49b2536a50488"
 dependencies = [
+ "crcbl-error",
  "crcbl-reflect-derive",
  "glam",
- "thiserror",
 ]
 
 [[package]]
 name = "crcbl-reflect-derive"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d8f246485493a8d2992c94cd08505eca427f82a6044860b057c75d87d27a64a"
+checksum = "9a029f6a97fccd1da676fa75840ac8191b13a74dae39565a2b9841fc98d0e4a5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -716,41 +721,41 @@ dependencies = [
 
 [[package]]
 name = "crcbl-shaders"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "738b2749374e58f09eedff3dc4afd7d4cc044f7ca8468c9d3a6837a6915ce303"
+checksum = "9a71772f3231ea0d5094bd53d86a7115ee37bc24ce1a1f2fa15d271e9b27bfe9"
 dependencies = [
  "crcbl-spawn",
 ]
 
 [[package]]
 name = "crcbl-shell"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a59878730fd4987276c49d2eb98bcc753ae264a1c773b64be1cb245695161e04"
+checksum = "21cc0d8450e5a0b6dcada9e97207041376829925c3da5ed5c50126c6a12ac957"
 dependencies = [
  "accesskit",
  "accesskit_unix",
  "accesskit_windows",
  "bitflags",
  "crcbl-core",
+ "crcbl-error",
  "crcbl-wayland",
  "crcbl-wl-scanner",
  "crcbl-x11",
- "thiserror",
 ]
 
 [[package]]
 name = "crcbl-spawn"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b8af23179d28f04bb0213ec989f0474bb47102ac389f439cc37cca96dd980d0"
+checksum = "b3a7474847f6f76ce7af895b502d77c4f7452a55b257955c268e17d1399dd290"
 
 [[package]]
 name = "crcbl-ui"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d948ae9a84ca28a36a37cf30ce0e6d33c0a42d862831bbf7701d4b6a871e2e1d"
+checksum = "2238a2cff143384376af5a2e71d8eb8af664271d615ba754c3e9d710d8e410cb"
 dependencies = [
  "accesskit",
  "bytemuck",
@@ -770,47 +775,47 @@ dependencies = [
 
 [[package]]
 name = "crcbl-vk"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1bb9531df94ecb247811843e25c3c00d7883f8b209ff0cb0955dccbe3dbbb37"
+checksum = "9a5552b00fb2bc121d9b6455e6fc2f9d0526b933fce5c32fed81001f72099671"
 dependencies = [
  "ash",
  "crcbl-core",
  "crcbl-dcomp",
+ "crcbl-error",
  "crcbl-hal",
  "serde",
  "serde_json",
- "thiserror",
 ]
 
 [[package]]
 name = "crcbl-wayland"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21096cbd3de09b71f5bc6f9dab890c9948cdb7a8134096890853606211e36695"
+checksum = "aea9a1f60e08efb593244385a9c321d102de5d54959313396be7342a99bc8018"
 
 [[package]]
 name = "crcbl-webgpu"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b5e3c14a8ec5a452fe5d6a4e2225009d7f79919b54d2a5e23548d4c76a3b371"
+checksum = "fba617b0041f14a7236ff67f2b36db61d6fc830484bc19ed5ae4385fa74883c3"
 dependencies = [
  "crcbl-core",
+ "crcbl-error",
  "crcbl-hal",
- "thiserror",
 ]
 
 [[package]]
 name = "crcbl-wl-scanner"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fc68590ba1db3bb013be8a705a9f5cb7928105df834514bebb3e4ddd60472c4"
+checksum = "6503fa3c9dd3c038aca41ea0765b0bb697c03c2d6c1718263a891c7ce22624f8"
 
 [[package]]
 name = "crcbl-x11"
-version = "0.20.0"
+version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eae2c11611aa8c74ec63e18ab29fb02bc16c0661a72fe73f87c66b15a07d4e08"
+checksum = "ec835f51642c787b705b5fdac632e8e1d8bb6e3a7e6cd6d929420440d01756d1"
 
 [[package]]
 name = "crossbeam-deque"
@@ -1015,9 +1020,9 @@ dependencies = [
 
 [[package]]
 name = "find-msvc-tools"
-version = "0.1.15"
+version = "0.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
+checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
 name = "flate2"
@@ -1164,21 +1169,22 @@ checksum = "627003914c6057c9c8f0832ee4f870b5a4f599d0cfa83f4072675114860cd0ff"
 
 [[package]]
 name = "harfrust"
-version = "0.14.0"
+version = "0.16.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86aa776d6d32b072119e1f1650f4db843ff4382a4aaa6a2c9c4e35703cd377cb"
+checksum = "d29463af2039b1bd7ccf60cb9f11fafbfe14b18ab6fb1790dab57aba456e155f"
 dependencies = [
  "bitflags",
  "bytemuck",
  "read-fonts",
  "smallvec",
+ "yoke",
 ]
 
 [[package]]
 name = "hashbrown"
-version = "0.17.1"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
  "foldhash",
 ]
@@ -1738,9 +1744,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
 
 [[package]]
 name = "piper"
@@ -1835,14 +1841,15 @@ dependencies = [
 
 [[package]]
 name = "read-fonts"
-version = "0.45.1"
+version = "0.47.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4edc8db0d972de88e53a085b1f01fb3fbdae7bb0cb7a0ce2b2f8285a412fe3ef"
+checksum = "a39d2f8f681030a7bcbbcf3e8568775ac2393afd51401a2e2133ee89e3953897"
 dependencies = [
  "bytemuck",
  "foldhash",
  "font-types",
  "once_cell",
+ "smallvec",
  "yoke",
 ]
 
@@ -1867,9 +1874,9 @@ dependencies = [
 
 [[package]]
 name = "regex"
-version = "1.13.1"
+version = "1.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f020237b6c8eed93db2e2cb53c00c60a8e1bc73da7d073199a1180401450218d"
+checksum = "9807af0e638c12e753aa1b4e601791bf2a8f71274023c8bbeec12fc149950857"
 dependencies = [
  "aho-corasick",
  "memchr",
@@ -1879,9 +1886,9 @@ dependencies = [
 
 [[package]]
 name = "regex-automata"
-version = "0.4.18"
+version = "0.4.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad8553b9b26413251cbf30e620595c7a41b3887f03da04579c0e6b0d6a06b4b2"
+checksum = "41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158"
 dependencies = [
  "aho-corasick",
  "memchr",
@@ -1890,9 +1897,9 @@ dependencies = [
 
 [[package]]
 name = "regex-syntax"
-version = "0.8.11"
+version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
+checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rustix"
@@ -1984,9 +1991,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
 dependencies = [
  "cfg-if",
  "cpufeatures",
@@ -2032,12 +2039,15 @@ checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 
 [[package]]
 name = "skrifa"
-version = "0.48.0"
+version = "0.50.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5213b4825bac3587046330052d61bfac7bd3bd0d203c758d7c2ef726fcea034"
+checksum = "e85ba678a6023a063d0a78c8770f1c166674ef46af13523d05eff67430f79dfe"
 dependencies = [
  "bytemuck",
+ "once_cell",
  "read-fonts",
+ "smallvec",
+ "yoke",
 ]
 
 [[package]]
@@ -2057,9 +2067,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "1.16.5"
+version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "149309498a5f7334b12ddae0cad8aba81ce785fe91755068867e017cf98fee46"
+checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "stable_deref_trait"
@@ -2125,11 +2135,10 @@ dependencies = [
 
 [[package]]
 name = "taffy"
-version = "0.14.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "639627c87f43b9181c811f40a6296409e093a17bc761214cba3c15df74f86b99"
+checksum = "cae92eb1b204bfd239b5c463e1bd2c3ce4913d2d3abfb5c64f5cfee9d65e5c68"
 dependencies = [
- "arrayvec",
  "serde",
  "slotmap",
 ]
@@ -2190,9 +2199,9 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "toml"
-version = "1.2.1+spec-1.1.0"
+version = "1.2.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5755c51863cdac711f1956baf8eb9588e060755f7d3c4c979e70ea1e1f32cd7"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
 dependencies = [
  "indexmap",
  "serde_core",
@@ -2214,9 +2223,9 @@ dependencies = [
 
 [[package]]
 name = "toml_edit"
-version = "0.25.19+spec-1.1.0"
+version = "0.25.21+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd43688c4858d7264ae1cf9a9f874a67c3feb74a883b1cd7bebd6a4ea8307218"
+checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
 dependencies = [
  "indexmap",
  "toml_datetime",
@@ -2226,9 +2235,9 @@ dependencies = [
 
 [[package]]
 name = "toml_parser"
-version = "1.1.5+spec-1.1.0"
+version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "baa693a8032d7e1cada7d0041e96126df243179ff061456783ac7f12bda4744c"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow",
 ]
@@ -2364,9 +2373,9 @@ checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 
 [[package]]
 name = "uuid"
-version = "1.29.2"
+version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bed99139f7dac9b5cfe5f17be4d66dc7079a34dee1d74bcc77217119240e267c"
+checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
  "js-sys",
  "serde_core",
@@ -2731,9 +2740,9 @@ dependencies = [
 
 [[package]]
 name = "zcheapstr"
-version = "1.2.0"
+version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "939f186d9ecebe044315a5cb6d6f78568bbc21152adc954d5a0c2f58bdbc9920"
+checksum = "2da34e7164b75d803c3197b86e6cf61b874106fbd472c5082575a8bc5fbd0907"
 dependencies = [
  "serde",
 ]
@@ -2761,9 +2770,9 @@ dependencies = [
 
 [[package]]
 name = "zlib-rs"
-version = "0.6.8"
+version = "0.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b268e58e7c693d7c271f93ffc4ba3b380412554231c85bf61ca7af91042a4112"
+checksum = "aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac"
 
 [[package]]
 name = "zmij"

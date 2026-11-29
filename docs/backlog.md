@@ -956,7 +956,7 @@ whose inputs changed, judged from the PR's changed files. Not started.
 
 ## Dependencies
 
-- **Major versions waiting (checked 2026-11-17).** num-bigint 0.5 cannot be
+- **Major versions waiting (checked 2026-11-29).** num-bigint 0.5 cannot be
   taken alone: num-rational 0.4 is built on num-bigint 0.4 and its `BigRational`
   would not interoperate, so it waits for a num-rational release on 0.5.
 
