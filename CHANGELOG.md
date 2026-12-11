@@ -8,6 +8,14 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- drun mode lists Flatpak apps from both the user and the system installation,
+  and finds their icons, even when pikr is started by a desktop session. Flatpak
+  prepends those apps' directories into `$XDG_DATA_DIRS` from a profile script,
+  which a desktop launch may not source, so pikr now reads the installations'
+  export directories directly rather than depending on its environment.
+
 ## [0.10.3] - 2026-11-29
 
 ### Added

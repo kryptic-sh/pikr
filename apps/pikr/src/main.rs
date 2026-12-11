@@ -12,6 +12,8 @@ mod app;
 mod cli;
 mod config;
 mod console_attach;
+#[cfg(unix)]
+mod flatpak;
 mod modes;
 mod picker;
 mod ui;

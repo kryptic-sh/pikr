@@ -1,6 +1,7 @@
 //! drun mode — application launcher.
 //!
-//! - Unix: parses XDG `.desktop` files via `freedesktop-desktop-entry`.
+//! - Unix: parses XDG `.desktop` files via `freedesktop-desktop-entry`,
+//!   including Flatpak's exported ones (see `crate::flatpak`).
 //! - Windows: enumerates `shell:AppsFolder`, the list behind Start's "All
 //!   apps" (see `drun_windows.rs`). Icons are extracted through the shell,
 //!   rasterised as PNG, and cached under `%LOCALAPPDATA%\pikr\icon-cache\`.
@@ -62,25 +63,68 @@ mod unix_impl {
     use std::path::{Path, PathBuf};
     use std::time::SystemTime;
 
+    /// The applications dirs to search, each at its first position:
+    /// [`default_paths`]'s order with the Flatpak installations' exported
+    /// dirs spliced in after the XDG data home's dir and before the
+    /// remaining `$XDG_DATA_DIRS` dirs — where a flatpak-aware
+    /// `$XDG_DATA_DIRS` would have put them. A flatpak dir already in
+    /// `$XDG_DATA_DIRS` (the login-shell case) collapses into that earlier
+    /// position rather than carrying a duplicate.
+    pub(crate) fn application_dirs(
+        xdg: impl IntoIterator<Item = PathBuf>,
+        flatpak_shares: impl IntoIterator<Item = PathBuf>,
+    ) -> Vec<PathBuf> {
+        let mut xdg = xdg.into_iter();
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        dirs.extend(xdg.next());
+        dirs.extend(
+            flatpak_shares
+                .into_iter()
+                .map(|share| share.join("applications")),
+        );
+        dirs.extend(xdg);
+        let mut seen = HashSet::new();
+        dirs.retain(|dir| seen.insert(dir.clone()));
+        dirs
+    }
+
     pub fn collect() -> Result<Vec<Entry>> {
+        collect_in(
+            default_paths(),
+            crate::flatpak::export_share_dirs(),
+            cache_path(),
+        )
+    }
+
+    /// [`collect`] with its environment inputs injected: the XDG applications
+    /// dirs, the Flatpak installations' exported `exports/share` roots, and
+    /// the cache file to probe and write (`None` disables the cache).
+    pub(crate) fn collect_in(
+        xdg: impl IntoIterator<Item = PathBuf>,
+        flatpak_shares: impl IntoIterator<Item = PathBuf>,
+        cache: Option<PathBuf>,
+    ) -> Result<Vec<Entry>> {
         let locales = current_locales();
         // Cache key inputs: the applications dirs that exist right now, in
-        // `default_paths()` order (user-local first), plus the max mtime
-        // across the whole tree.  A warm start with an unchanged tree skips
-        // the parse entirely.
-        let dirs: Vec<PathBuf> = default_paths().filter(|p| p.exists()).collect();
+        // `application_dirs` order (user-local first, then Flatpak's exported
+        // dirs), plus the max mtime across the whole tree.  A warm start with
+        // an unchanged tree skips the parse entirely.
+        let dirs: Vec<PathBuf> = application_dirs(xdg, flatpak_shares)
+            .into_iter()
+            .filter(|p| p.exists())
+            .collect();
         let current_mtime = tree_mtime(&dirs);
 
         // --- Cache probe ---
-        let cached = match (current_mtime, cache_path()) {
-            (Some(mtime), Some(path)) => load_cache(&dirs, &locales, mtime, &path),
+        let cached = match (current_mtime, cache.as_deref()) {
+            (Some(mtime), Some(path)) => load_cache(&dirs, &locales, mtime, path),
             _ => None,
         };
         let listed = cached.unwrap_or_else(|| {
-            let listed = entries_from(Iter::new(default_paths()), &locales);
+            let listed = entries_from(Iter::new(dirs.iter().cloned()), &locales);
             // --- Cache write (best-effort) ---
-            if let (Some(mtime), Some(path)) = (current_mtime, cache_path()) {
-                write_cache(&dirs, &locales, mtime, &listed, &path);
+            if let (Some(mtime), Some(path)) = (current_mtime, cache.as_deref()) {
+                write_cache(&dirs, &locales, mtime, &listed, path);
             }
             listed
         });
@@ -292,7 +336,7 @@ mod unix_impl {
         Vec::new()
     }
 
-    fn current_locales() -> Vec<String> {
+    pub(crate) fn current_locales() -> Vec<String> {
         pick_locale(|v| std::env::var(v).ok())
     }
 
@@ -361,7 +405,7 @@ mod unix_impl {
     /// On-disk cache for drun entries.
     ///
     /// Keyed by the cache format, the applications dirs that existed at cache
-    /// time (in `default_paths()` order), the locale list, and the max mtime
+    /// time (in `application_dirs` order), the locale list, and the max mtime
     /// across every dir and file under those dirs.  If any of them changed
     /// since the cache was written the whole cache is stale and the parse
     /// re-runs.
@@ -372,7 +416,7 @@ mod unix_impl {
         #[serde(default)]
         format: u32,
         /// The applications dirs that existed at cache time, in
-        /// `default_paths()` order.  Order matters: user-local dirs iterate
+        /// `application_dirs` order.  Order matters: user-local dirs iterate
         /// first and their entries win the dedupe, so a reordered dirs list
         /// must invalidate.
         dirs: Vec<PathBuf>,
@@ -565,10 +609,12 @@ mod unix_impl {
 mod tests {
     use super::super::{Entry, Payload};
     use super::unix_impl::{
-        CACHE_FORMAT, Listed, ShowIf, entries_from, insert_first, load_cache, parse_exec,
-        pick_locale, strip_field_codes, tree_mtime, write_cache,
+        CACHE_FORMAT, Listed, ShowIf, application_dirs, collect_in, current_locales, entries_from,
+        insert_first, load_cache, parse_exec, pick_locale, strip_field_codes, tree_mtime,
+        write_cache,
     };
     use std::collections::HashMap;
+    use std::path::PathBuf;
 
     /// `entries` as drun lists them, shown everywhere.
     fn listed(entries: Vec<Entry>) -> Vec<Listed> {
@@ -604,6 +650,201 @@ mod tests {
             .map(|l| l.entry.label)
             .collect();
         assert_eq!(labels, ["gimp"]);
+    }
+
+    #[test]
+    fn application_dirs_put_flatpak_between_the_data_home_and_data_dirs() {
+        let dirs = application_dirs(
+            [
+                "/home/u/.local/share/applications",
+                "/usr/local/share/applications",
+                "/usr/share/applications",
+            ]
+            .map(PathBuf::from),
+            [
+                "/home/u/.local/share/flatpak/exports/share",
+                "/var/lib/flatpak/exports/share",
+            ]
+            .map(PathBuf::from),
+        );
+        assert_eq!(
+            dirs,
+            [
+                "/home/u/.local/share/applications",
+                "/home/u/.local/share/flatpak/exports/share/applications",
+                "/var/lib/flatpak/exports/share/applications",
+                "/usr/local/share/applications",
+                "/usr/share/applications",
+            ]
+            .map(PathBuf::from)
+        );
+    }
+
+    #[test]
+    fn application_dirs_collapse_a_flatpak_dir_already_in_xdg_data_dirs() {
+        // A login shell's `$XDG_DATA_DIRS` already names the flatpak exports;
+        // each must stay once, at the earlier (flatpak) position.
+        let dirs = application_dirs(
+            [
+                "/home/u/.local/share/applications",
+                "/home/u/.local/share/flatpak/exports/share/applications",
+                "/var/lib/flatpak/exports/share/applications",
+                "/usr/share/applications",
+            ]
+            .map(PathBuf::from),
+            [
+                "/home/u/.local/share/flatpak/exports/share",
+                "/var/lib/flatpak/exports/share",
+            ]
+            .map(PathBuf::from),
+        );
+        assert_eq!(
+            dirs,
+            [
+                "/home/u/.local/share/applications",
+                "/home/u/.local/share/flatpak/exports/share/applications",
+                "/var/lib/flatpak/exports/share/applications",
+                "/usr/share/applications",
+            ]
+            .map(PathBuf::from)
+        );
+    }
+
+    #[test]
+    fn a_flatpak_exported_app_is_listed() {
+        let root = tempfile::tempdir().unwrap();
+        let user = root.path().join("share/applications");
+        let flatpak = root.path().join("flatpak/exports/share");
+        std::fs::create_dir_all(&user).unwrap();
+        std::fs::create_dir_all(flatpak.join("applications")).unwrap();
+        let app = |label: &str, exec: &str| {
+            format!("[Desktop Entry]\nType=Application\nName={label}\nExec={exec}\n")
+        };
+        std::fs::write(user.join("local.desktop"), app("Local App", "local")).unwrap();
+        std::fs::write(
+            flatpak.join("applications/dev.goats.xivlauncher.desktop"),
+            app("Flatpak App", "flatpak-run"),
+        )
+        .unwrap();
+
+        let dirs: Vec<PathBuf> = application_dirs([user], [flatpak])
+            .into_iter()
+            .filter(|dir| dir.exists())
+            .collect();
+        let labels: Vec<String> =
+            entries_from(freedesktop_desktop_entry::Iter::new(dirs.into_iter()), &[])
+                .into_iter()
+                .map(|l| l.entry.label)
+                .collect();
+        assert_eq!(labels, ["Flatpak App", "Local App"]);
+    }
+
+    #[test]
+    fn collect_in_lists_flatpak_exports_and_round_trips_the_cache() {
+        let root = tempfile::tempdir().unwrap();
+        let user = root.path().join("share/applications");
+        let share = root.path().join("flatpak/exports/share");
+        std::fs::create_dir_all(&user).unwrap();
+        std::fs::create_dir_all(share.join("applications")).unwrap();
+        let app = |label: &str, exec: &str| {
+            format!("[Desktop Entry]\nType=Application\nName={label}\nExec={exec}\n")
+        };
+        std::fs::write(user.join("local.desktop"), app("Local App", "local")).unwrap();
+        std::fs::write(
+            share.join("applications/dev.goats.xivlauncher.desktop"),
+            app("Flatpak App", "flatpak-run"),
+        )
+        .unwrap();
+        let cache = root.path().join("state/drun-cache.toml");
+
+        let entries =
+            collect_in([user.clone()], [share.clone()], Some(cache.clone())).expect("collect");
+        let labels: Vec<&str> = entries.iter().map(|entry| entry.label.as_str()).collect();
+        assert_eq!(labels, ["Flatpak App", "Local App"]);
+
+        // The cache `collect_in` wrote must load under the key it probes: the
+        // filtered applications dirs in `application_dirs` order and the same
+        // tree mtime. A dirs list stored in another order fails the key.
+        let dirs: Vec<PathBuf> = application_dirs([user], [share])
+            .into_iter()
+            .filter(|dir| dir.exists())
+            .collect();
+        let mtime = tree_mtime(&dirs).expect("tree mtime");
+        let loaded = load_cache(&dirs, &current_locales(), mtime, &cache)
+            .expect("the cache written by collect_in must load under its own key");
+        let labels: Vec<&str> = loaded
+            .iter()
+            .map(|listed| listed.entry.label.as_str())
+            .collect();
+        assert_eq!(labels, ["Flatpak App", "Local App"]);
+    }
+
+    #[test]
+    fn a_user_copy_hiding_an_app_hides_the_flatpak_export() {
+        let root = tempfile::tempdir().unwrap();
+        let user = root.path().join("share/applications");
+        let share = root.path().join("flatpak/exports/share");
+        std::fs::create_dir_all(&user).unwrap();
+        std::fs::create_dir_all(share.join("applications")).unwrap();
+        let app = |label: &str, extra: &str| {
+            format!("[Desktop Entry]\nType=Application\nName={label}\nExec={label}\n{extra}")
+        };
+        std::fs::write(
+            user.join("dev.goats.xivlauncher.desktop"),
+            app("blocked", "Hidden=true\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            share.join("applications/dev.goats.xivlauncher.desktop"),
+            app("Flatpak App", ""),
+        )
+        .unwrap();
+
+        let dirs: Vec<PathBuf> = application_dirs([user], [share])
+            .into_iter()
+            .filter(|dir| dir.exists())
+            .collect();
+        let listed = entries_from(freedesktop_desktop_entry::Iter::new(dirs.into_iter()), &[]);
+        assert!(
+            listed.is_empty(),
+            "the user's Hidden=true copy must hide the flatpak export"
+        );
+    }
+
+    #[test]
+    fn a_flatpak_export_wins_over_a_later_system_copy() {
+        let root = tempfile::tempdir().unwrap();
+        let user = root.path().join("share/applications");
+        let share = root.path().join("flatpak/exports/share");
+        let system = root.path().join("usr/share/applications");
+        std::fs::create_dir_all(&user).unwrap();
+        std::fs::create_dir_all(share.join("applications")).unwrap();
+        std::fs::create_dir_all(&system).unwrap();
+        let app = |label: &str| {
+            format!("[Desktop Entry]\nType=Application\nName={label}\nExec={label}\n")
+        };
+        std::fs::write(
+            share.join("applications/org.gimp.GIMP.desktop"),
+            app("GIMP (Flatpak)"),
+        )
+        .unwrap();
+        std::fs::write(system.join("org.gimp.GIMP.desktop"), app("GIMP (System)")).unwrap();
+
+        let dirs: Vec<PathBuf> = application_dirs([user, system], [share.clone()])
+            .into_iter()
+            .filter(|dir| dir.exists())
+            .collect();
+        assert_eq!(dirs[1], share.join("applications"));
+        let labels: Vec<String> =
+            entries_from(freedesktop_desktop_entry::Iter::new(dirs.into_iter()), &[])
+                .into_iter()
+                .map(|listed| listed.entry.label)
+                .collect();
+        assert_eq!(
+            labels,
+            ["GIMP (Flatpak)"],
+            "the flatpak export is searched before the system copy"
+        );
     }
 
     #[test]

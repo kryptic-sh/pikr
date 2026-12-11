@@ -12,6 +12,11 @@ use std::{
     time::Duration,
 };
 
+#[cfg(unix)]
+use std::collections::HashSet;
+#[cfg(unix)]
+use std::ffi::OsString;
+
 use crcbl_image::theme::{FileVersion, IconThemes, SearchPath};
 use crcbl_image::{ImageError, Limits, Rgba8Image};
 
@@ -81,7 +86,7 @@ impl IconCache {
             .iter()
             .cloned()
             .chain(FALLBACK_THEMES.iter().map(|t| (*t).to_owned()));
-        let themes = IconThemes::new(SearchPath::from_environment(), theme, MISS_RELOOKUP)
+        let themes = IconThemes::new(search_path(), theme, MISS_RELOOKUP)
             .with_fallback_themes(fallbacks)
             .with_generic_names(GENERIC_FALLBACK_NAMES.iter().map(|n| (*n).to_owned()));
         Self {
@@ -135,6 +140,82 @@ impl IconCache {
     #[cfg(test)]
     fn decoded_len(&self) -> usize {
         self.decoded.len()
+    }
+}
+
+/// The icon search path, with the Flatpak installations' exported `icons`
+/// roots placed after the user's own roots and before the data dirs' roots,
+/// so a flatpak app's icon is found without letting flatpak theme roots win
+/// over a theme the user installed themselves. Each root appears once.
+#[cfg(unix)]
+fn search_path() -> SearchPath {
+    search_path_from(SearchPath::from_environment(), |var| std::env::var_os(var))
+}
+
+/// [`search_path`] with the environment read through `var`, so tests need not
+/// mutate the process environment.
+#[cfg(unix)]
+fn search_path_from(search: SearchPath, var: impl Fn(&str) -> Option<OsString>) -> SearchPath {
+    let flatpak_roots = crate::flatpak::export_share_dirs_from(&var)
+        .into_iter()
+        .map(|share| share.join("icons"));
+    with_flatpak_roots(search, flatpak_roots, var)
+}
+
+#[cfg(not(unix))]
+fn search_path() -> SearchPath {
+    SearchPath::from_environment()
+}
+
+/// How many leading theme roots [`SearchPath::from_environment`] derives from
+/// the user's own directories: `$XDG_DATA_HOME/icons` (or
+/// `~/.local/share/icons` when it is unset) and, when `$HOME` is set,
+/// `~/.icons`. `var` reads the environment, and an empty value counts as
+/// unset, as the Base Directory specification has it.
+///
+/// This mirrors crcbl-image 0.22.0's private `SearchPath::from_variables`; an
+/// upgrade that changes how that derivation orders or counts roots must
+/// re-check this count against it.
+#[cfg(unix)]
+fn user_root_count(var: impl Fn(&str) -> Option<OsString>) -> usize {
+    let set = |name: &str| var(name).filter(|value| !value.is_empty());
+    let home = set("HOME");
+    usize::from(home.is_some() || set("XDG_DATA_HOME").is_some()) + usize::from(home.is_some())
+}
+
+/// `search` with `flatpak_roots` placed after its user-level roots and before
+/// every other root, each path appearing once. `SearchPath::prepend` would put
+/// them ahead of the user's own theme directories, which is the wrong
+/// precedence.
+///
+/// The boundary is the count of roots that come from the user's own
+/// directories ([`user_root_count`]), not a match on their values: a
+/// `$XDG_DATA_DIRS` entry that repeats a user root must not move the flatpak
+/// roots ahead of it. A flatpak root the search path already holds is moved up
+/// to that position rather than duplicated, so a theme tree is walked once.
+///
+/// Relies on `search` having been built from the same environment `var` reads,
+/// as [`search_path_from`] does, since the boundary is a count rather than a
+/// check on the roots' values. It also relies on crcbl-image 0.22.0's private
+/// `SearchPath::from_variables` putting the user's roots first in the order
+/// [`user_root_count`] counts; an upgrade that changes either must re-check the
+/// derivation.
+#[cfg(unix)]
+fn with_flatpak_roots(
+    search: SearchPath,
+    flatpak_roots: impl IntoIterator<Item = PathBuf>,
+    var: impl Fn(&str) -> Option<OsString>,
+) -> SearchPath {
+    let at = user_root_count(&var).min(search.theme_roots.len());
+    let mut roots: Vec<PathBuf> = Vec::new();
+    roots.extend(search.theme_roots[..at].iter().cloned());
+    roots.extend(flatpak_roots);
+    roots.extend(search.theme_roots[at..].iter().cloned());
+    let mut seen = HashSet::new();
+    roots.retain(|root| seen.insert(root.clone()));
+    SearchPath {
+        theme_roots: roots,
+        bare_roots: search.bare_roots,
     }
 }
 
@@ -314,5 +395,341 @@ static char *icon[] = {
         let mut cache = IconCache::new(&[]);
         // "utilities-terminal" is present in virtually every hicolor theme.
         assert!(cache.resolve(Some("utilities-terminal"), 24, 1).is_some());
+    }
+
+    /// The environment `with_flatpak_roots` and `search_path_from` read, from
+    /// `vars` pairs rather than the process environment.
+    #[cfg(unix)]
+    fn vars<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<OsString> + 'a {
+        move |name| {
+            pairs
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| OsString::from(value))
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn user_root_count_counts_the_user_data_home_and_dot_icons() {
+        // $XDG_DATA_HOME and ~/.icons.
+        assert_eq!(
+            user_root_count(vars(&[
+                ("HOME", "/home/u"),
+                ("XDG_DATA_HOME", "/home/u/.local/share"),
+            ])),
+            2
+        );
+        // The data home defaults to ~/.local/share when $XDG_DATA_HOME is unset.
+        assert_eq!(user_root_count(vars(&[("HOME", "/home/u")])), 2);
+        // No $HOME: only the explicitly-set data home contributes.
+        assert_eq!(user_root_count(vars(&[("XDG_DATA_HOME", "/data")])), 1);
+        assert_eq!(user_root_count(vars(&[])), 0);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn user_root_count_treats_empty_values_as_unset() {
+        // The Base Directory specification, as crcbl-image reads it: an empty
+        // value is unset, so the data home falls back to ~/.local/share.
+        assert_eq!(
+            user_root_count(vars(&[("HOME", "/home/u"), ("XDG_DATA_HOME", "")])),
+            2
+        );
+        assert_eq!(user_root_count(vars(&[("HOME", "")])), 0);
+        assert_eq!(user_root_count(vars(&[("XDG_DATA_HOME", "")])), 0);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn flatpak_roots_sit_between_the_user_and_data_dir_roots() {
+        let search = SearchPath {
+            theme_roots: [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/usr/local/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from)
+            .to_vec(),
+            bare_roots: Vec::new(),
+        };
+        let search = with_flatpak_roots(
+            search,
+            [PathBuf::from(
+                "/home/u/.local/share/flatpak/exports/share/icons",
+            )],
+            vars(&[("HOME", "/home/u")]),
+        );
+        assert_eq!(
+            search.theme_roots,
+            [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/home/u/.local/share/flatpak/exports/share/icons",
+                "/usr/local/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from)
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn flatpak_roots_go_before_the_first_data_dir_root() {
+        let search = SearchPath {
+            theme_roots: [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/opt/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from)
+            .to_vec(),
+            bare_roots: Vec::new(),
+        };
+        let search = with_flatpak_roots(
+            search,
+            [PathBuf::from("/flatpak/exports/share/icons")],
+            vars(&[
+                ("HOME", "/home/u"),
+                ("XDG_DATA_DIRS", "/opt/share:/usr/share"),
+            ]),
+        );
+        assert_eq!(
+            search.theme_roots,
+            [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/flatpak/exports/share/icons",
+                "/opt/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from)
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn flatpak_roots_already_in_xdg_data_dirs_are_not_duplicated() {
+        // The login-shell environment: flatpak's profile script prepends the
+        // exports to $XDG_DATA_DIRS, so the search path already holds them.
+        let search = SearchPath {
+            theme_roots: [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/home/u/.local/share/flatpak/exports/share/icons",
+                "/var/lib/flatpak/exports/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from)
+            .to_vec(),
+            bare_roots: Vec::new(),
+        };
+        let flatpak_roots = [
+            "/home/u/.local/share/flatpak/exports/share/icons",
+            "/var/lib/flatpak/exports/share/icons",
+        ]
+        .map(PathBuf::from);
+        let search = with_flatpak_roots(
+            search,
+            flatpak_roots.clone(),
+            vars(&[
+                ("HOME", "/home/u"),
+                ("XDG_DATA_HOME", "/home/u/.local/share"),
+                (
+                    "XDG_DATA_DIRS",
+                    "/home/u/.local/share/flatpak/exports/share:\
+                     /var/lib/flatpak/exports/share:/usr/share",
+                ),
+            ]),
+        );
+        assert_eq!(
+            search.theme_roots,
+            [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/home/u/.local/share/flatpak/exports/share/icons",
+                "/var/lib/flatpak/exports/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from)
+        );
+        for root in &flatpak_roots {
+            assert_eq!(
+                search
+                    .theme_roots
+                    .iter()
+                    .filter(|held| *held == root)
+                    .count(),
+                1,
+                "{root:?} must be searched once"
+            );
+        }
+    }
+
+    /// The search path below is the four-root shape `SearchPath::from_variables`
+    /// (crcbl-image 0.22.0) derives for `HOME=/home/u`,
+    /// `XDG_DATA_HOME=/home/u/.local/share` and `XDG_DATA_DIRS` repeating that
+    /// data home: `$XDG_DATA_HOME/icons`, `~/.icons`, the repeated user root,
+    /// then `/usr/share/icons`. It is spelled out because that derivation is
+    /// private to the crate: `with_flatpak_roots` reads only `HOME` and
+    /// `XDG_DATA_HOME`, so the fixture supplies the search path the real
+    /// derivation would produce.
+    #[test]
+    #[cfg(unix)]
+    fn a_repeated_user_data_dir_does_not_move_flatpak_roots_ahead_of_the_user_root() {
+        let search = SearchPath {
+            theme_roots: [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/home/u/.local/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from)
+            .to_vec(),
+            bare_roots: Vec::new(),
+        };
+        let search = with_flatpak_roots(
+            search,
+            [
+                PathBuf::from("/home/u/.local/share/flatpak/exports/share/icons"),
+                PathBuf::from("/var/lib/flatpak/exports/share/icons"),
+            ],
+            vars(&[
+                ("HOME", "/home/u"),
+                ("XDG_DATA_HOME", "/home/u/.local/share"),
+                ("XDG_DATA_DIRS", "/home/u/.local/share:/usr/share"),
+            ]),
+        );
+        // The boundary is the two user roots, not the first root matching the
+        // user's data home: the repeated root must end up after the flatpak
+        // roots and collapse into the user root already there.
+        assert_eq!(
+            search.theme_roots,
+            [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/home/u/.local/share/flatpak/exports/share/icons",
+                "/var/lib/flatpak/exports/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from)
+        );
+    }
+
+    /// The mirror of the test above: here the repeated data-home root comes
+    /// after a data-dir root, so a boundary found by matching the *last* root
+    /// equal to `$XDG_DATA_HOME/icons` would put the flatpak roots past
+    /// `/usr/share/icons`. The boundary is the two user roots either way.
+    #[test]
+    #[cfg(unix)]
+    fn a_repeated_user_data_dir_after_a_data_dir_root_keeps_the_flatpak_roots_in_place() {
+        let search = SearchPath {
+            theme_roots: [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/usr/share/icons",
+                "/home/u/.local/share/icons",
+            ]
+            .map(PathBuf::from)
+            .to_vec(),
+            bare_roots: Vec::new(),
+        };
+        let search = with_flatpak_roots(
+            search,
+            [
+                PathBuf::from("/home/u/.local/share/flatpak/exports/share/icons"),
+                PathBuf::from("/var/lib/flatpak/exports/share/icons"),
+            ],
+            vars(&[
+                ("HOME", "/home/u"),
+                ("XDG_DATA_HOME", "/home/u/.local/share"),
+                ("XDG_DATA_DIRS", "/usr/share:/home/u/.local/share"),
+            ]),
+        );
+        assert_eq!(
+            search.theme_roots,
+            [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/home/u/.local/share/flatpak/exports/share/icons",
+                "/var/lib/flatpak/exports/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from),
+            "the flatpak roots must sit after the two user roots, not after a \
+             later repeat of the data home"
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn search_path_from_splices_the_flatpak_roots_into_the_environment_path() {
+        let vars = |name: &str| match name {
+            "HOME" => Some(OsString::from("/home/u")),
+            "XDG_DATA_HOME" => Some(OsString::from("/home/u/.local/share")),
+            "XDG_DATA_DIRS" => Some(OsString::from("/usr/local/share:/usr/share")),
+            _ => None,
+        };
+        // What `SearchPath::from_variables` derives from those values.
+        let search = SearchPath {
+            theme_roots: [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/usr/local/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from)
+            .to_vec(),
+            bare_roots: vec![PathBuf::from("/usr/share/pixmaps")],
+        };
+        let search = search_path_from(search, vars);
+        assert_eq!(
+            search.theme_roots,
+            [
+                "/home/u/.local/share/icons",
+                "/home/u/.icons",
+                "/home/u/.local/share/flatpak/exports/share/icons",
+                "/var/lib/flatpak/exports/share/icons",
+                "/usr/local/share/icons",
+                "/usr/share/icons",
+            ]
+            .map(PathBuf::from),
+            "both flatpak roots must sit between the user and data-dir roots"
+        );
+        assert_eq!(search.bare_roots, [PathBuf::from("/usr/share/pixmaps")]);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn an_icon_exported_by_flatpak_is_found() {
+        let dir = tempfile::tempdir().unwrap();
+        let share = dir.path().join("exports/share");
+        let hicolor = share.join("icons/hicolor");
+        std::fs::create_dir_all(hicolor.join("128x128/apps")).unwrap();
+        std::fs::write(
+            hicolor.join("index.theme"),
+            "[Icon Theme]\nDirectories=128x128/apps\n\n[128x128/apps]\nSize=128\nType=Fixed\n",
+        )
+        .unwrap();
+        let icon = hicolor.join("128x128/apps/dev.goats.xivlauncher.png");
+        // The lookup indexes directory listings; the contents are never read.
+        std::fs::write(&icon, b"").unwrap();
+
+        let mut themes = IconThemes::new(
+            with_flatpak_roots(SearchPath::default(), [share.join("icons")], vars(&[])),
+            "hicolor",
+            MISS_RELOOKUP,
+        );
+        assert_eq!(
+            themes.lookup("dev.goats.xivlauncher", 128, 1),
+            Some(icon),
+            "the flatpak root must supply the icon"
+        );
+
+        // Negative control: without the flatpak root the same lookup misses.
+        let mut without = IconThemes::new(SearchPath::default(), "hicolor", MISS_RELOOKUP);
+        assert_eq!(without.lookup("dev.goats.xivlauncher", 128, 1), None);
     }
 }
