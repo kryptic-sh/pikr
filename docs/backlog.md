@@ -956,10 +956,12 @@
 
 - **Major versions waiting (checked 2026-12-11).** num-bigint 0.5 cannot be
   taken alone: num-rational 0.4 is built on num-bigint 0.4 and its `BigRational`
-  would not interoperate, so it waits for a num-rational release on 0.5. The
-  `windows` crate is pinned at 0.62 while 0.101.0 is published; that bump needs
-  its own change and a Windows-target compile, and only the Windows-only code
-  uses it.
+  would not interoperate, so it waits for a num-rational release on 0.5.
+- **Windows builds compile two `windows`-rs generations.** pikr uses `windows`
+  0.101.0, while `accesskit_windows` (via crcbl-shell) and `crcbl-dx12` /
+  `crcbl-dcomp` still need `windows` 0.62.2, so 0.62.2 stays in `Cargo.lock`
+  until crcbl updates: a dependency pass that dedupes `cargo tree` cannot drop
+  it.
 
 ## Release pipeline
 
