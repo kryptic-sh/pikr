@@ -10,6 +10,14 @@
   `cargo audit`, which fails only on vulnerabilities (unmaintained and yanked
   crates are warnings).
 
+- **`Build .apk`'s package lookup can abort the step with a raw error rather
+  than its own message.** (2026-12-11, spotted while fixing the abuild 3.18
+  paths.) `APK=$(find "$REPODEST" -name 'pikr-*.apk' | head -1)` runs under
+  `set -euo pipefail`: a missing directory makes `find` fail and `set -e` exits
+  before the `::error::no .apk produced` branch, and a multi-match `find` can
+  take SIGPIPE from `head`. Close it with `-print -quit` (plus `2>/dev/null` if
+  the friendly branch should run) or by guarding the substitution.
+
 - **v0.10.4 shipped without its Alpine `.apk`.** (2026-12-11.) The `.apk` job's
   key and package-destination paths tore it down on the current `alpine:latest`
   (fixed in `.github/workflows/ci.yml`), but a dispatch on the `v0.10.4` tag
