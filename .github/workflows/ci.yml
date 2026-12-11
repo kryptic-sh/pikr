@@ -1010,18 +1010,26 @@ jobs:
           # the file), but abuild still wants a key to sign the index it
           # writes alongside.
           su builder -c 'abuild-keygen -a -n'
-          # Install the throwaway pubkey to /etc/apk/keys BEFORE running
-          # abuild — the index-signing step rejects packages whose pubkey
-          # isn't present there. (Gotcha: install pubkey first.)
-          cp /home/builder/.abuild/*.rsa.pub /etc/apk/keys/
+          # Key dir is ~/.config/abuild unless a legacy ~/.abuild exists, so
+          # look it up; copy it to /etc/apk/keys before abuild signs the index.
+          PUBKEY=$(find /home/builder -name '*.rsa.pub' -print -quit)
+          if [ -z "$PUBKEY" ]; then
+            echo "::error::abuild-keygen wrote no public key"
+            find /home/builder -name '*.rsa*'
+            exit 1
+          fi
+          cp "$PUBKEY" /etc/apk/keys/
           # -F: force build even though we're not in an aports tree.
           # -r: install missing build deps automatically.
-          su builder -c 'cd out && SRCDEST=/var/cache/distfiles cp src/*.tar.gz /var/cache/distfiles/ && abuild -F -r'
-          # Default PKGDEST is ~builder/packages/<pkgrepo>/<arch>/
-          APK=$(find /home/builder/packages -name 'pikr-*.apk' | head -1)
+          # -P: pin REPODEST; it defaults to ~/.local/share/abuild unless
+          # that is absent and ~/packages exists. Keeps the lookup stable.
+          REPODEST=/home/builder/packages
+          su builder -c "cd out && SRCDEST=/var/cache/distfiles cp src/*.tar.gz /var/cache/distfiles/ && abuild -F -r -P '$REPODEST'"
+          # Packages land in <REPODEST>/<pkgrepo>/<arch>/.
+          APK=$(find "$REPODEST" -name 'pikr-*.apk' | head -1)
           if [ -z "$APK" ]; then
             echo "::error::no .apk produced"
-            find /home/builder/packages -type f
+            find "$REPODEST" -type f
             exit 1
           fi
           cp "$APK" .
