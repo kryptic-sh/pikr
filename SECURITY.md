@@ -42,5 +42,5 @@ spawns processes on behalf of the user. Key design constraints:
 
 ## Dependencies
 
-`cargo deny` runs in cron CI checking RUSTSEC advisories. Vulnerable transitive
-dependencies trigger an issue automatically.
+`cargo deny` and `cargo audit` run in a weekly cron, checking RUSTSEC advisories
+against a fresh database. A failing run opens an issue automatically.

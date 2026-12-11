@@ -2,12 +2,12 @@
 
 ## CI
 
-- **`SECURITY.md` promises a scheduled advisory run, but nothing is scheduled.**
-  (2026-12-11, spotted while adding the cargo-audit job.) `SECURITY.md` says
-  `cargo deny` runs in cron CI and files an issue automatically; the only
-  workflow, `.github/workflows/ci.yml`, triggers on `pull_request`, `push` to
-  main/tags and `workflow_dispatch` only, with no `schedule:`. Either add the
-  schedule (deny and audit together) or correct the file.
+- **No `cargo-fuzz` harness.** (2026-12-12, while adding the weekly cron.) pikr
+  has no `fuzz/` directory, while the org runs nightly `cargo-fuzz` where
+  targets exist (buffr, hrdr). Candidate targets: calc mode's lexer and parser,
+  config TOML deserialisation, ssh config parsing, and `.desktop` `Exec=`
+  parsing. Needs its own change: a fuzz crate per target plus the nightly
+  workflow.
 
 ## GUI on crcbl
 

@@ -1,0 +1,81 @@
+name: Cron
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Monday 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+# ci.yml's `deny` and `audit` jobs see whatever advisory DB was current when the
+# push ran, so a quiet repo never notices a new RustSec advisory. These re-check
+# it weekly against a freshly fetched one.
+jobs:
+  deny:
+    name: cargo-deny (fresh advisory DB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      # The same action, command and arguments as ci.yml's `deny` job, so the
+      # two checks stay in step.
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --all-features
+        timeout-minutes: 10
+
+  # The same re-check for ci.yml's `audit` job.
+  audit:
+    name: cargo-audit (fresh advisory DB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit
+        timeout-minutes: 10
+
+  # A scheduled run has nobody watching it, so a failure here opens an issue,
+  # which is the notification a weekly job otherwise lacks. One issue at a
+  # time: a later failure comments on the open one. `needs.*.result` is what
+  # catches a dependency that failed or was cancelled, and `always()` is what
+  # schedules this job even then; the step timeouts above keep a hang from
+  # ending the job as cancelled (a fully cancelled run may not schedule this
+  # job at all). Not for a run dispatched by hand, whose author is already
+  # watching it.
+  report:
+    name: open an issue when a weekly check fails
+    needs: [deny, audit]
+    if:
+      always() && github.event_name == 'schedule' && (needs.deny.result !=
+      'success' || needs.audit.result != 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Cron: a weekly check failed"
+          open="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --search "\"$title\" in:title" --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" \
+              --body "Failed again: $RUN_URL"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+              --body "The scheduled cron run failed: $RUN_URL. Its jobs are cargo-deny and cargo-audit against a fresh RustSec advisory database; the failing job's log says which."
+          fi
