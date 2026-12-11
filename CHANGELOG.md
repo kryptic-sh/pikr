@@ -8,6 +8,14 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.10.5] - 2026-12-12
+
+### Fixed
+
+- The Alpine `.apk` is attached to the release again. The release job followed
+  abuild's old key and package directories, so it failed on the current
+  `alpine:latest` and v0.10.4 shipped without its `.apk`.
+
 ## [0.10.4] - 2026-12-11
 
 ### Added
@@ -1662,7 +1670,8 @@ and this project adheres to
 - Verbose frame-callback / redraw-tick `log::debug!` traces in the winit fork —
   they were diagnostic for the Epic 4 hang, no longer load-bearing.
 
-[Unreleased]: https://github.com/kryptic-sh/pikr/compare/v0.10.4...main
+[Unreleased]: https://github.com/kryptic-sh/pikr/compare/v0.10.5...main
+[0.10.5]: https://github.com/kryptic-sh/pikr/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/kryptic-sh/pikr/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/kryptic-sh/pikr/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/kryptic-sh/pikr/compare/v0.10.1...v0.10.2
