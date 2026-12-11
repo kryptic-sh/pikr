@@ -2,6 +2,13 @@
 
 ## CI
 
+- **`SECURITY.md` promises a scheduled advisory run, but nothing is scheduled.**
+  (2026-12-11, spotted while adding the cargo-audit job.) `SECURITY.md` says
+  `cargo deny` runs in cron CI and files an issue automatically; the only
+  workflow, `.github/workflows/ci.yml`, triggers on `pull_request`, `push` to
+  main/tags and `workflow_dispatch` only, with no `schedule:`. Either add the
+  schedule (deny and audit together) or correct the file.
+
 - **v0.10.4 shipped without its Alpine `.apk`.** (2026-12-11.) The `.apk` job's
   key and package-destination paths tore it down on the current `alpine:latest`
   (fixed in `.github/workflows/ci.yml`), but a dispatch on the `v0.10.4` tag
