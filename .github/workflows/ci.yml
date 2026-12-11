@@ -128,6 +128,21 @@ jobs:
           command: check
           arguments: --all-features
 
+  # A second, independent RustSec scan: plain `cargo audit` covers the whole
+  # lockfile, without deny.toml's target filter or advisory ignore list, and
+  # fails only on vulnerabilities, so a yank never turns this red.
+  audit:
+    name: cargo-audit
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['audit']
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit
+
   machete:
     name: cargo-machete
     needs: [changes]
@@ -330,6 +345,7 @@ jobs:
         prettier,
         clippy,
         deny,
+        audit,
         machete,
         test,
         smoke,
@@ -368,11 +384,11 @@ jobs:
   build:
     name: Build ${{ matrix.target }}
     # Every quality gate must be green before packaging and publishing:
-    # test, fmt, prettier, clippy (all OSes), deny, machete, smoke (all OSes), the
-    # keyboard e2e suite, the startup time gate, and the crates.io package
-    # build. A failure anywhere skips this job, which cascades to nfpm →
-    # publish-github-release → crates.io/aur/brew/scoop, so deploy fails
-    # closed.
+    # test, fmt, prettier, clippy (all OSes), deny, audit, machete, smoke
+    # (all OSes), the keyboard e2e suite, the startup time gate, and the
+    # crates.io package build. A failure anywhere skips this job, which
+    # cascades to nfpm → publish-github-release → crates.io/aur/brew/scoop,
+    # so deploy fails closed.
     needs:
       [
         test,
@@ -380,6 +396,7 @@ jobs:
         prettier,
         clippy,
         deny,
+        audit,
         machete,
         smoke,
         e2e,
@@ -539,6 +556,7 @@ jobs:
         prettier,
         clippy,
         deny,
+        audit,
         machete,
         smoke,
         e2e,
@@ -1025,8 +1043,12 @@ jobs:
           # that is absent and ~/packages exists. Keeps the lookup stable.
           REPODEST=/home/builder/packages
           su builder -c "cd out && SRCDEST=/var/cache/distfiles cp src/*.tar.gz /var/cache/distfiles/ && abuild -F -r -P '$REPODEST'"
-          # Packages land in <REPODEST>/<pkgrepo>/<arch>/.
-          APK=$(find "$REPODEST" -name 'pikr-*.apk' | head -1)
+          # Packages land in <REPODEST>/<pkgrepo>/<arch>/. `-print -quit` stops at the
+          # first match instead of piping into `head -1`, whose early exit leaves a
+          # still-writing `find` with SIGPIPE (which `pipefail` turns into a failed
+          # step). `2>/dev/null || true` keeps a missing directory from aborting the
+          # step (set -e) before the check below.
+          APK=$(find "$REPODEST" -name 'pikr-*.apk' -print -quit 2>/dev/null || true)
           if [ -z "$APK" ]; then
             echo "::error::no .apk produced"
             find "$REPODEST" -type f

@@ -32,6 +32,7 @@ JOBS = [
     "prettier",
     "clippy",
     "deny",
+    "audit",
     "machete",
     "test",
     "smoke",
@@ -40,8 +41,8 @@ JOBS = [
 ]
 
 # Jobs that format, lint, test or check the unused dependencies of the whole
-# workspace: any crate selects them. deny reads only the manifests and the
-# lockfile, so a crate's Cargo.toml selects it on its own.
+# workspace: any crate selects them. deny and audit read only the manifests
+# and the lockfile, so a crate's Cargo.toml selects them on their own.
 WORKSPACE_JOBS = ["fmt", "clippy", "machete", "test"]
 
 # Jobs that build and run the pikr binary.
@@ -79,6 +80,7 @@ NOTHING = [
 
 # Paths outside the crates that some jobs read. Checked before NOTHING.
 EXTRA = {
+    # audit reads only the manifests and the lockfile, not deny's config.
     "deny.toml": ["deny"],
     "rustfmt.toml": ["fmt"],
     ".prettierrc": ["prettier"],
@@ -129,7 +131,7 @@ def choose(paths):
             why = f"crate `{crate}` changed"
             select(CRATES[crate], why)
             if path == f"{crate}/Cargo.toml":
-                select(["deny"], why)
+                select(["deny", "audit"], why)
         elif path in EXTRA:
             select(EXTRA[path], f"`{path}` changed")
         elif matches(path, NOTHING):
@@ -193,12 +195,12 @@ class Rules(unittest.TestCase):
     def test_xtask_runs_the_workspace_jobs(self):
         self.assertEqual(self.run_for("xtask/src/main.rs"), set(WORKSPACE_JOBS))
 
-    def test_crate_manifest_adds_deny(self):
+    def test_crate_manifest_adds_deny_and_audit(self):
         self.assertEqual(
-            self.run_for("apps/pikr/Cargo.toml"), set(PIKR_JOBS) | {"deny"}
+            self.run_for("apps/pikr/Cargo.toml"), set(PIKR_JOBS) | {"deny", "audit"}
         )
         self.assertEqual(
-            self.run_for("xtask/Cargo.toml"), set(WORKSPACE_JOBS) | {"deny"}
+            self.run_for("xtask/Cargo.toml"), set(WORKSPACE_JOBS) | {"deny", "audit"}
         )
 
     def test_root_files_select_their_jobs(self):
