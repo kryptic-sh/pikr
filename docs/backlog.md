@@ -9,13 +9,6 @@
   main/tags and `workflow_dispatch` only, with no `schedule:`. Either add the
   schedule (deny and audit together) or correct the file.
 
-- **v0.10.4 shipped without its Alpine `.apk`.** (2026-12-11.) The `.apk` job's
-  key and package-destination paths tore it down on the current `alpine:latest`
-  (fixed in `.github/workflows/ci.yml`), but a dispatch on the `v0.10.4` tag
-  runs the workflow file from that tag. Recovering the missing `.apk` means
-  building it from the released musl tarball and uploading it to the release by
-  hand.
-
 ## GUI on crcbl
 
 - **The port to crcbl landed on 2026-10-16.** floem, its winit fork, resvg,
