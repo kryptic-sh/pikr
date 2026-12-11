@@ -788,6 +788,18 @@
     ("No such schema"), and chose nothing, not GNOME's theme. Not checked: a
     real Cinnamon or MATE desktop with its schema installed. Not read: the XDG
     settings portal.
+  - **Flatpak: the exported apps are listed, but only plain `Exec=` lines were
+    exercised.** No installed app uses the
+    `flatpak run --file-forwarding … @@u %u @@` form on this machine, so that
+    Exec shape was not run end to end (an empty forwarding group should expand
+    to nothing). Also not covered: an installation reachable only through
+    `flatpak --installations`, since pikr reads the two standard installations
+    (`$FLATPAK_USER_DIR`, else `$XDG_DATA_HOME/flatpak`, else
+    `~/.local/share/flatpak`; and `/var/lib/flatpak`) rather than spawning
+    flatpak on the startup path. Verified 2026-12-11 on this machine with the
+    system installation: XIVLauncher was listed with `XDG_DATA_DIRS` unset. Its
+    icon resolves through the unit test's synthetic export, not through the real
+    one on screen.
   - IME: pikr draws `TextPreedit` at the query caret (`ui::view::Preedit`) and
     sends the caret through `set_text_input_area` after every frame that moves
     it (`ui::run`). The Microsoft IME on Win32 was checked (see above). On
@@ -936,9 +948,12 @@
 
 ## Dependencies
 
-- **Major versions waiting (checked 2026-11-29).** num-bigint 0.5 cannot be
+- **Major versions waiting (checked 2026-12-11).** num-bigint 0.5 cannot be
   taken alone: num-rational 0.4 is built on num-bigint 0.4 and its `BigRational`
-  would not interoperate, so it waits for a num-rational release on 0.5.
+  would not interoperate, so it waits for a num-rational release on 0.5. The
+  `windows` crate is pinned at 0.62 while 0.101.0 is published; that bump needs
+  its own change and a Windows-target compile, and only the Windows-only code
+  uses it.
 
 ## Release pipeline
 
