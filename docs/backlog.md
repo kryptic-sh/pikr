@@ -10,6 +10,21 @@
   `cargo audit`, which fails only on vulnerabilities (unmaintained and yanked
   crates are warnings).
 
+- **The Alpine `.apk` job fails on the current `alpine:latest`.** (2026-12-11,
+  v0.10.4's release run, job `Build .apk for Alpine (x86_64)`.)
+  `abuild-keygen -a -n` now writes the throwaway key to
+  `~/.config/abuild/builder-*.rsa{,.pub}`, while the job copies
+  `/home/builder/.abuild/*.rsa.pub` into `/etc/apk/keys`, so it exits 1 with
+  `cp: cannot stat` and the release gets no `.apk`. v0.10.3's run was green, so
+  the image's abuild changed under the workflow. Fix by copying from where the
+  image's `abuild-keygen` writes (or give it an explicit key location) and
+  verify in a container; the fix lands with the next tag, since a dispatch on
+  `v0.10.4` runs the workflow file from that tag (moving the tag is not an
+  option). v0.10.4 shipped without its `.apk`; everything else published (GitHub
+  tarballs, deb, rpm, musl tarball, crates.io, AUR, Homebrew, Scoop). Recovering
+  the missing `.apk` means building it from the released musl tarball and
+  uploading it to the release by hand.
+
 ## GUI on crcbl
 
 - **The port to crcbl landed on 2026-10-16.** floem, its winit fork, resvg,
