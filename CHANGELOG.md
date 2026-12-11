@@ -8,13 +8,16 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-11
+
 ### Added
 
-- drun mode lists Flatpak apps from both the user and the system installation,
-  and finds their icons, even when pikr is started by a desktop session. Flatpak
-  prepends those apps' directories into `$XDG_DATA_DIRS` from a profile script,
-  which a desktop launch may not source, so pikr now reads the installations'
-  export directories directly rather than depending on its environment.
+- drun lists Flatpak apps from both the user and the system installation, and
+  finds their icons in the installations' exported themes, even when pikr is
+  started by a desktop session. Flatpak prepends those apps' directories into
+  `$XDG_DATA_DIRS` from a profile script, which a desktop launch may not source,
+  so pikr now reads the installations' export directories directly rather than
+  depending on its environment.
 
 ## [0.10.3] - 2026-11-29
 
@@ -1659,7 +1662,8 @@ and this project adheres to
 - Verbose frame-callback / redraw-tick `log::debug!` traces in the winit fork —
   they were diagnostic for the Epic 4 hang, no longer load-bearing.
 
-[Unreleased]: https://github.com/kryptic-sh/pikr/compare/v0.10.3...main
+[Unreleased]: https://github.com/kryptic-sh/pikr/compare/v0.10.4...main
+[0.10.4]: https://github.com/kryptic-sh/pikr/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/kryptic-sh/pikr/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/kryptic-sh/pikr/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/kryptic-sh/pikr/compare/v0.10.0...v0.10.1
