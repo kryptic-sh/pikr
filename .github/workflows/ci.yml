@@ -189,10 +189,13 @@ jobs:
       # The fuzz crate is outside the workspace, so `fmt` never sees it.
       - name: Check formatting
         run: cargo +nightly fmt --manifest-path fuzz/Cargo.toml -- --check
+      # The triple is pinned on purpose: install-action installs the musl build
+      # of cargo-fuzz, whose default target is therefore musl, and ASan cannot
+      # link against a statically linked libc. The runner is glibc.
       - name: Fuzz ${{ matrix.target }}
         run: >-
-          cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=30
-          -timeout=10 -rss_limit_mb=2048
+          cargo +nightly fuzz run --target x86_64-unknown-linux-gnu ${{
+          matrix.target }} -- -max_total_time=30 -timeout=10 -rss_limit_mb=2048
       - name: Upload crash artifacts
         if: failure()
         uses: actions/upload-artifact@v7
