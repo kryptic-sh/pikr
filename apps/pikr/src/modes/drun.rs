@@ -22,6 +22,10 @@ mod windows_impl;
 #[cfg(windows)]
 pub use windows_impl::launch;
 
+// The `.desktop` `Exec=` parser, for tests and the fuzz targets.
+#[cfg(unix)]
+pub use unix_impl::parse_exec;
+
 #[cfg(windows)]
 pub(crate) use windows_impl::ComApartment;
 
@@ -341,7 +345,7 @@ mod unix_impl {
     }
 
     /// Split an `Exec=` string per freedesktop spec, dropping field codes
-    /// (see [`strip_field_codes`]). Returns
+    /// (see `strip_field_codes`). Returns
     /// `(program, args)` or `None` if the line is unusable — including a
     /// relative program path (`./foo`), which the spec does not allow (a full
     /// path or a bare name looked up in `PATH`) and which would otherwise

@@ -1,0 +1,10 @@
+max_results = 32
+case_sensitive = true
+
+[theme]
+font = "Hack Nerd Font Mono"
+font_size = 16.0
+
+[calc]
+decimal_separator = ","
+thousands_separator = "."

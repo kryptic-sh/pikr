@@ -1,10 +1,8 @@
 # Backlog
 
-- **No `cargo-fuzz` harness.** pikr has no `fuzz/` directory, while the org runs
-  nightly `cargo-fuzz` where targets exist (buffr, hrdr). Candidate targets:
-  calc mode's lexer and parser, config TOML deserialisation, ssh config parsing,
-  and `.desktop` `Exec=` parsing. Needs its own change: a fuzz crate per target
-  plus the nightly workflow.
+- **Wire the fuzz harness into CI.** The targets, seeds and `seed-corpus.sh`
+  exist; what is left is a short fuzz run in `ci.yml` and a longer weekly one in
+  `cron.yml`.
 - **`num-bigint` 0.5 waits for `num-rational` 0.5** (latest is 0.4.2, checked
   2026-12-12).
 - **Decide the Alpine package's X11 dependencies.** `pkg/alpine/APKBUILD.in`

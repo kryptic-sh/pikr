@@ -8,18 +8,9 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 #![deny(unsafe_code)]
 
-mod app;
-mod cli;
-mod config;
-mod console_attach;
-#[cfg(unix)]
-mod flatpak;
-mod modes;
-mod picker;
-mod ui;
-
 use anyhow::Result;
 use clap::Parser;
+use pikr::{app, cli, console_attach};
 
 fn main() -> Result<()> {
     let startup_started = std::time::Instant::now();

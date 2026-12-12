@@ -1,0 +1,44 @@
+[package]
+name = "pikr-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+pikr = { path = "../apps/pikr" }
+
+# Kept out of the root workspace: the fuzz crate has its own lockfile and
+# builds only under `cargo fuzz` (nightly, sanitizer flags).
+[workspace]
+
+[[bin]]
+name = "calc_expr"
+path = "fuzz_targets/calc_expr.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config_toml"
+path = "fuzz_targets/config_toml.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ssh_config"
+path = "fuzz_targets/ssh_config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "desktop_exec"
+path = "fuzz_targets/desktop_exec.rs"
+test = false
+doc = false
+bench = false

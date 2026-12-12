@@ -1,0 +1,1 @@
+flatpak run --file-forwarding org.x @@u %u @@

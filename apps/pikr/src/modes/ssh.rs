@@ -551,6 +551,12 @@ fn parse_config_with(
     entries
 }
 
+/// Parse ssh config `text` alone, with no `Include`s and no environment: the
+/// pure seam tests and the fuzz targets use.
+pub fn parse_text(text: &str) -> Vec<Entry> {
+    parse_config_with(text, &Terminal::simple("xterm"), &mut |_| Vec::new())
+}
+
 /// Emit one entry per accumulated host, sharing the block's HostName/User,
 /// then clear the block state. No-op when the block produced no hosts.
 fn flush_hosts(
@@ -837,6 +843,15 @@ mod tests {
             desc.contains("alice"),
             "expected User in description: {desc}"
         );
+    }
+
+    /// The fuzz targets' seam: text in, entries out, no `Include` followed and
+    /// no environment read.
+    #[test]
+    fn parse_text_reads_hosts_without_includes() {
+        let entries = parse_text("Include ~/.ssh/other\nHost foo\n    HostName bar.example\n");
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].label, "foo");
     }
 
     #[test]

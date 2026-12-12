@@ -96,8 +96,20 @@ impl Config {
         }
         let text = std::fs::read_to_string(&path)
             .with_context(|| format!("read config {}", path.display()))?;
-        let mut cfg: Self =
+        let cfg: Self =
             toml::from_str(&text).with_context(|| format!("parse config {}", path.display()))?;
+        Self::validate(cfg).map_err(|e| anyhow::anyhow!("config {}: {e}", path.display()))
+    }
+
+    /// Parse a config document. The file loader's in-memory half: no
+    /// filesystem, no environment.
+    pub fn from_toml(text: &str) -> Result<Self> {
+        let cfg: Self = toml::from_str(text)?;
+        Self::validate(cfg)
+    }
+
+    /// The checks every parsed config goes through, whichever loader read it.
+    fn validate(mut cfg: Self) -> Result<Self> {
         // TOML accepts `font_size = nan` / `= inf`; a non-finite value would
         // flow into every layout / text-measurement call unverified, so
         // reject it back to the default.
@@ -112,7 +124,7 @@ impl Config {
             cfg.calc.decimal_separator,
             cfg.calc.thousands_separator,
         )
-        .map_err(|e| anyhow::anyhow!("config {}: {e}", path.display()))?;
+        .map_err(|e| anyhow::anyhow!(e))?;
         Ok(cfg)
     }
 }
@@ -152,6 +164,39 @@ mod tests {
         let path = dir.path().join("config.toml");
         std::fs::write(&path, config_toml).unwrap();
         Config::load(Some(&path)).unwrap()
+    }
+
+    /// The fuzz targets' seam: text in, parsed config out, no file involved.
+    #[test]
+    fn from_toml_parses_text_without_a_file() {
+        let cfg = Config::from_toml("[calc]\ndecimal_separator = \",\"\n").unwrap();
+        assert_eq!(cfg.calc.decimal_separator, Some(','));
+        assert_eq!(cfg.max_results, 256);
+
+        assert!(Config::from_toml("not toml [").is_err());
+        let err = Config::from_toml(
+            "[calc]
+decimal_separator = \",\"
+thousands_separator = \",\"
+",
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("both"), "got: {err}");
+    }
+
+    /// The file loader names the path it could not parse; the fuzz seam has no
+    /// path to report, so the wording lives here.
+    #[test]
+    fn load_reports_parse_config_with_the_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, "not toml [").unwrap();
+        let err = Config::load(Some(&path)).unwrap_err();
+        let rendered = format!("{err:#}");
+        assert!(
+            rendered.contains(&format!("parse config {}", path.display())),
+            "got: {rendered}"
+        );
     }
 
     #[test]

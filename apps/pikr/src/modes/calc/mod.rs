@@ -5,12 +5,12 @@
 //! and calls [`eval`] against the live query, producing a single synthetic
 //! `Entry` per evaluation.
 //!
-//! The evaluator is pikr's own ([`lexer`], [`parser`], [`number`],
-//! [`format`]): numbers are read and written with the locale's separators,
-//! arithmetic is exact (rationals of any size), and what cannot be exact (π,
-//! √2, logarithms, trigonometry) is computed to about 57 digits and shown
-//! rounded, marked as approximate. Values carry units ([`units`],
-//! [`value`]), and `X to Y` converts between them.
+//! The evaluator is pikr's own (`lexer`, `parser`, `number`, `format`): numbers
+//! are read and written with the locale's separators, arithmetic is exact
+//! (rationals of any size), and what cannot be exact (π, √2, logarithms,
+//! trigonometry) is computed to about 57 digits and shown rounded, marked as
+//! approximate. Values carry units (`units`, `value`), and `X to Y` converts
+//! between them.
 
 mod format;
 mod lexer;

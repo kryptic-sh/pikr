@@ -1,0 +1,8 @@
+Host web
+    HostName web.example.com
+    User deploy
+    Port 2222
+
+Host db staging
+    HostName db.example.com
+    User postgres
