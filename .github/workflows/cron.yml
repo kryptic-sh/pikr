@@ -11,9 +11,10 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
-# ci.yml's `deny` and `audit` jobs see whatever advisory DB was current when the
-# push ran, so a quiet repo never notices a new RustSec advisory. These re-check
-# it weekly against a freshly fetched one.
+# ci.yml's `deny`, `audit` and `fuzz` jobs see whatever advisory DB and
+# short fuzz budget were current when the push ran, so a quiet repo never
+# notices a new RustSec advisory. These re-check it weekly against a freshly
+# fetched database and a longer run.
 jobs:
   deny:
     name: cargo-deny (fresh advisory DB)
@@ -42,6 +43,47 @@ jobs:
       - run: cargo audit
         timeout-minutes: 10
 
+  # The same re-check for ci.yml's `fuzz` job: the same targets and seeds, with
+  # a much longer `-max_total_time`, which is what a week between runs can
+  # afford.
+  fuzz:
+    name: fuzz ${{ matrix.target }} (longer run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [calc_expr, config_toml, ssh_config, desktop_exec]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          # The action installs the minimal profile; `cargo +nightly fmt` needs
+          # rustfmt on the nightly toolchain.
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'fuzz -> target'
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - name: Seed the corpus
+        run: sh fuzz/seed-corpus.sh
+      # The fuzz crate is outside the workspace, so `fmt` never sees it.
+      - name: Check formatting
+        run: cargo +nightly fmt --manifest-path fuzz/Cargo.toml -- --check
+      - name: Fuzz ${{ matrix.target }}
+        run: >-
+          cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=600
+          -timeout=10 -rss_limit_mb=2048
+      - name: Upload crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: crash-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}/
+          retention-days: 30
+
   # A scheduled run has nobody watching it, so a failure here opens an issue,
   # which is the notification a weekly job otherwise lacks. One issue at a
   # time: a later failure comments on the open one. `needs.*.result` is what
@@ -52,10 +94,11 @@ jobs:
   # watching it.
   report:
     name: open an issue when a weekly check fails
-    needs: [deny, audit]
+    needs: [deny, audit, fuzz]
     if:
       always() && github.event_name == 'schedule' && (needs.deny.result !=
-      'success' || needs.audit.result != 'success')
+      'success' || needs.audit.result != 'success' || needs.fuzz.result !=
+      'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -77,5 +120,5 @@ jobs:
               --body "Failed again: $RUN_URL"
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
-              --body "The scheduled cron run failed: $RUN_URL. Its jobs are cargo-deny and cargo-audit against a fresh RustSec advisory database; the failing job's log says which."
+              --body "The scheduled cron run failed: $RUN_URL. Its jobs are cargo-deny and cargo-audit against a fresh RustSec advisory database, and a longer fuzz run over the fuzz targets; the failing job's log says which."
           fi

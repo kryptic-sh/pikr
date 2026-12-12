@@ -43,4 +43,5 @@ spawns processes on behalf of the user. Key design constraints:
 ## Dependencies
 
 `cargo deny` and `cargo audit` run in a weekly cron, checking RUSTSEC advisories
-against a fresh database. A failing run opens an issue automatically.
+against a fresh database, alongside a longer run of the `fuzz/` targets. A
+failing run opens an issue automatically.

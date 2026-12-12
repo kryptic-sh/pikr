@@ -47,12 +47,15 @@ working **on** pikr needs to know and the harness cannot infer.
   bump them together. A fix only crcbl main carries means pinning every crate to
   the same CI-green rev and adding the repo back to `deny.toml`'s `allow-git`.
 - A new major version is its own change, never part of a release cut.
+- The fuzz crate has its own `fuzz/Cargo.lock`, which the workspace tools do not
+  see; refresh it when updating dependencies.
 - `num-bigint` 0.5 waits for `num-rational` 0.5; see the backlog.
 
 ## Security
 
-- The weekly `cron.yml` re-checks cargo-deny and cargo-audit against a fresh
-  advisory DB. Keep `ci.yml`'s twin `deny` and `audit` jobs in step with it.
+- The weekly `cron.yml` re-checks cargo-deny, cargo-audit and the fuzz targets
+  against a fresh advisory DB and a longer fuzz budget. Keep `ci.yml`'s twin
+  jobs in step with it.
 - No accept path runs a shell on a string built from untrusted text. Launches
   are `Command::new(program).args(args)`; the only two script strings are
   clipboard's `copy_script` (`id` parsed as `u64`) and ssh's pwsh and cmd arms.

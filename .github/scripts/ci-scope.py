@@ -34,6 +34,7 @@ JOBS = [
     "deny",
     "audit",
     "machete",
+    "fuzz",
     "test",
     "smoke",
     "e2e",
@@ -45,8 +46,9 @@ JOBS = [
 # and the lockfile, so a crate's Cargo.toml selects them on their own.
 WORKSPACE_JOBS = ["fmt", "clippy", "machete", "test"]
 
-# Jobs that build and run the pikr binary.
-PIKR_JOBS = WORKSPACE_JOBS + ["smoke", "e2e", "startup-gate"]
+# Jobs that build or run the pikr crate. fuzz links it into each fuzz target,
+# so a change to pikr is a change to what they fuzz; xtask does not.
+PIKR_JOBS = WORKSPACE_JOBS + ["fuzz", "smoke", "e2e", "startup-gate"]
 
 # Workspace members, by directory, and the jobs a change inside each selects.
 CRATES = {
@@ -91,6 +93,15 @@ EXTRA = {
     "scripts/test-startup-readiness.sh": ["test"],
 }
 
+# Paths outside the crates that one job reads, by pattern rather than whole
+# path. `fuzz/` is its own crate, outside the workspace and built only under
+# `cargo fuzz`, so a change inside it runs the fuzz job alone: the workspace
+# jobs do not read it, and deny/audit read the workspace lockfile rather than
+# the fuzz crate's own.
+EXTRA_PATTERNS = {
+    "fuzz/*": ["fuzz"],
+}
+
 
 def matches(path, patterns):
     """`dir/*` covers everything under dir; other patterns match the whole
@@ -99,6 +110,14 @@ def matches(path, patterns):
         path.startswith(p[:-1]) if p.endswith("/*") else fnmatch(path, p)
         for p in patterns
         if "/" in p or "/" not in path
+    )
+
+
+def extra_pattern_jobs(path):
+    """The jobs an EXTRA_PATTERNS rule selects for `path`, or None."""
+    return next(
+        (jobs for pattern, jobs in EXTRA_PATTERNS.items() if matches(path, [pattern])),
+        None,
     )
 
 
@@ -134,6 +153,8 @@ def choose(paths):
                 select(["deny", "audit"], why)
         elif path in EXTRA:
             select(EXTRA[path], f"`{path}` changed")
+        elif jobs := extra_pattern_jobs(path):
+            select(jobs, f"`{path}` changed")
         elif matches(path, NOTHING):
             continue
         else:
@@ -190,6 +211,22 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.run_for("apps/pikr/src/main.rs"), set(PIKR_JOBS))
         self.assertEqual(
             self.run_for("apps/pikr/src/ui/styles/default.css"), set(PIKR_JOBS)
+        )
+        # Each fuzz target links pikr, so pikr's source is a fuzz input too.
+        self.assertIn("fuzz", self.run_for("apps/pikr/src/main.rs"))
+
+    def test_fuzz_crate_runs_only_the_fuzz_job(self):
+        # Outside the workspace, with its own lockfile: no workspace job and
+        # neither advisory check reads it.
+        self.assertEqual(
+            self.run_for(
+                "fuzz/Cargo.toml",
+                "fuzz/Cargo.lock",
+                "fuzz/fuzz_targets/calc_expr.rs",
+                "fuzz/seed-corpus.sh",
+                "fuzz/seeds/calc_expr/addition",
+            ),
+            {"fuzz"},
         )
 
     def test_xtask_runs_the_workspace_jobs(self):
