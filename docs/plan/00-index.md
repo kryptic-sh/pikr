@@ -13,3 +13,12 @@ stack compiled into pikr).
 | 01 Units and conversions         | done   |
 | 02 Fiat currencies (ECB)         | done   |
 | 03 Crypto currencies (CoinGecko) | done   |
+
+## CI and release
+
+CI and release move onto the shared actions of kryptic-sh/actions, one tagged
+release at a time.
+
+| Phase                                     | Status      |
+| ----------------------------------------- | ----------- |
+| [04 CI and release](04-ci-and-release.md) | in progress |

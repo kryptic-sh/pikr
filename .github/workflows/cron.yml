@@ -22,12 +22,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      # The same action, command and arguments as ci.yml's `deny` job, so the
-      # two checks stay in step.
-      - uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          command: check
-          arguments: --all-features
+      # The same action as ci.yml's `deny` job, so the two checks stay in
+      # step.
+      - uses: kryptic-sh/actions/cargo-deny@v0.6.1
         timeout-minutes: 10
 
   # The same re-check for ci.yml's `audit` job.
@@ -37,10 +34,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-audit
-      - run: cargo audit
+      - uses: kryptic-sh/actions/cargo-audit@v0.6.1
         timeout-minutes: 10
 
   # The same re-check for ci.yml's `fuzz` job: the same targets and seeds, with

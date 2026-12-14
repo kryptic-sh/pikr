@@ -1,0 +1,28 @@
+# 04 — CI and release through kryptic-sh/actions
+
+pikr's CI and release call the shared composite actions of kryptic-sh/actions,
+pinned to an exact tag, in place of their own steps.
+
+## What moved
+
+- Checks: `rust-setup` (which follows `rust-toolchain.toml`, so the pinned
+  channel is the one tested), `cargo-deny`, `cargo-audit` and `machete`.
+  `cron.yml` runs the same deny and audit actions.
+- Release: a `preflight` job (tag against the workspace version, and a
+  `github-release` dry run that needs the changelog's section), `github-release`
+  once every build leg and check has passed, `crates-publish` with a check
+  against the crates.io API, `alpine-apk`, then `aur-bin`, `brew-tap` and
+  `scoop-bucket`.
+- A `rehearse-release` job on main runs every publish action in dry-run, the
+  three package channels once the current version's release exists.
+- `tag-release-status` is the tag's verdict, through `ci-verdict`.
+
+## What stays its own
+
+- The fuzz jobs (nightly, their own cache), `build-musl` (an Alpine container),
+  the zig builds, the nfpm `.deb` and `.rpm` jobs, the smoke, e2e and startup
+  gates, the `crate-package` dry run and the scope-driven `ci-result`.
+
+## Left to do
+
+- The first tag through the actions proves the release; see the backlog.
