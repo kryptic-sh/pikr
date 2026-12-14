@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v6
       # The same action as ci.yml's `deny` job, so the two checks stay in
       # step.
-      - uses: kryptic-sh/actions/cargo-deny@v0.6.1
+      - uses: kryptic-sh/actions/cargo-deny@v0.6.2
         timeout-minutes: 10
 
   # The same re-check for ci.yml's `audit` job.
@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/cargo-audit@v0.6.1
+      - uses: kryptic-sh/actions/cargo-audit@v0.6.2
         timeout-minutes: 10
 
   # The same re-check for ci.yml's `fuzz` job: the same targets and seeds, with
