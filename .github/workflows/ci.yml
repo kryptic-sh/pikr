@@ -71,7 +71,7 @@ jobs:
     outputs:
       run: ${{ steps.scope.outputs.run }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           # The merge commit and its first parent, the base it merges into.
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
@@ -95,7 +95,7 @@ jobs:
     if: fromJSON(needs.changes.outputs.run)['fmt']
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/rust-setup@v0.6.2
         with:
           components: rustfmt
@@ -109,7 +109,7 @@ jobs:
     if: fromJSON(needs.changes.outputs.run)['prettier']
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       # Pinned exactly: prettier's output moves between releases, and an
       # unpinned one would fail a commit that changed nothing. Tracked files
       # only, so a local `target/` is never walked. `default.css` is left out:
@@ -134,7 +134,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/rust-setup@v0.6.2
         with:
           components: clippy
@@ -154,7 +154,7 @@ jobs:
     if: fromJSON(needs.changes.outputs.run)['deny']
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/cargo-deny@v0.6.2
 
   # A second, independent RustSec scan: plain `cargo audit` covers the whole
@@ -166,7 +166,7 @@ jobs:
     if: fromJSON(needs.changes.outputs.run)['audit']
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/cargo-audit@v0.6.2
 
   machete:
@@ -175,7 +175,7 @@ jobs:
     if: fromJSON(needs.changes.outputs.run)['machete']
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/machete@v0.6.2
 
   # A short run per target, on every PR that touches what the targets fuzz.
@@ -198,7 +198,7 @@ jobs:
       matrix:
         target: [calc_expr, config_toml, ssh_config, desktop_exec]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
         with:
           # The action installs the minimal profile; `cargo +nightly fmt` needs
@@ -244,7 +244,7 @@ jobs:
         # no other OS's run compiles, let alone executes.
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/rust-setup@v0.6.2
         with:
           build-warnings: ''
@@ -275,7 +275,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/rust-setup@v0.6.2
         with:
           build-warnings: ''
@@ -338,7 +338,7 @@ jobs:
     # of the harness has been stable on main-push runs, so the advisory
     # continue-on-error is gone.
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       # `mesa-vulkan-drivers` installs lavapipe, the Vulkan software
       # rasteriser pikr renders through on runners with no usable GPU.
       - run:
@@ -360,7 +360,7 @@ jobs:
     needs: [changes, test]
     if: fromJSON(needs.changes.outputs.run)['startup-gate']
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       # lavapipe via `mesa-vulkan-drivers` is the Vulkan driver on GPU-less
       # runners — the deterministic worst case for rendering.
       - run:
@@ -385,7 +385,7 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/rust-setup@v0.6.2
         with:
           build-warnings: ''
@@ -454,7 +454,7 @@ jobs:
       contents: read
     steps:
       - if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Check the tag matches Cargo.toml
@@ -541,7 +541,7 @@ jobs:
           # `x86_64-unknown-linux-musl` is built by `build-musl` below.
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install Rust
         uses: kryptic-sh/actions/rust-setup@v0.6.2
@@ -646,7 +646,7 @@ jobs:
       - name: Install build deps
         run: apk add --no-cache bash build-base curl git tar
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install Rust stable
         shell: bash
@@ -722,7 +722,7 @@ jobs:
           - { nfpm: amd64, target: x86_64-unknown-linux-gnu }
         format: [deb, rpm]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install nfpm
         run: |
@@ -826,7 +826,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8
@@ -872,7 +872,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # No cache: the verify build is a one-off.
@@ -957,7 +957,7 @@ jobs:
       contents: read
     steps:
       # For the LICENSE and .gitignore the AUR repository keeps.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: kryptic-sh/actions/aur-bin@v0.6.2
@@ -1042,7 +1042,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # Same setting as publish-crates, so the rehearsal builds with the same
