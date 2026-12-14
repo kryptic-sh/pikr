@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       # The same action as ci.yml's `deny` job, so the two checks stay in
       # step.
       - uses: kryptic-sh/actions/cargo-deny@v0.6.2
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/cargo-audit@v0.6.2
         timeout-minutes: 10
 
@@ -49,7 +49,7 @@ jobs:
       matrix:
         target: [calc_expr, config_toml, ssh_config, desktop_exec]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
         with:
           # The action installs the minimal profile; `cargo +nightly fmt` needs
