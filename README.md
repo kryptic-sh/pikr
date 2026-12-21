@@ -56,7 +56,7 @@ sudo apk add --allow-untrusted \
 # Arch (AUR)
 yay -S pikr-bin
 
-# macOS / Linuxbrew
+# macOS (Apple Silicon)
 brew install kryptic-sh/tap/pikr
 
 # crates.io (builds the release from source)
