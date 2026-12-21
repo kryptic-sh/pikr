@@ -1,11 +1,12 @@
 name: CI
 
-# Checks on Linux, macOS and Windows plus dependency hygiene. Pushes to main
-# also build the release binaries and packages and rehearse the release; a
-# `v*` tag publishes it: the GitHub release with its notes and every archive
-# and package, then crates.io and the Alpine package, then the AUR, Homebrew
-# and Scoop. The checks and the release steps that have one are the shared
-# actions of kryptic-sh/actions, pinned to an exact tag; see
+# Checks on Linux, macOS and Windows plus dependency hygiene. Every push and
+# manual run also builds the release binaries and packages as a dry run, and
+# a push to main rehearses the release; a `v*` tag publishes it: the GitHub
+# release with its notes and every archive and package, then crates.io and
+# the Alpine package, then the AUR, Homebrew and Scoop. The checks and the
+# release steps that have one are the shared actions of kryptic-sh/actions,
+# pinned by commit with the release's tag in a comment; see
 # docs/plan/04-ci-and-release.md.
 
 on:
@@ -50,14 +51,22 @@ env:
     libxkbcommon-x11: keymaps under the X11 fallback
     xcb-util-cursor: themed pointer cursors under the X11 fallback
 
-# Only a pull request's superseded run is cancelled. Every push (each merge
-# to main among them) is its own group, so it runs to the end: a shared group
-# cancels a queued run even without cancel-in-progress.
+# A superseded run is cancelled only where that is safe. Each pull request has
+# one group and pushes to a branch share another, so a newer push cancels the
+# older queued or running one: superseded pushes held the org's shared runners
+# for hours. A newer push to main cancels the bump commit's run too, so push
+# nothing to main between a release's bump commit and its tag. A tag push is
+# the release and must finish, and a workflow_dispatch is started by hand, so
+# both keep their own group per ref and sha and are never cancelled.
 concurrency:
-  group:
-    ci-${{ github.workflow }}-${{ github.event.pull_request.number ||
-    format('{0}-{1}', github.ref, github.sha) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: >-
+    ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
+    github.event.pull_request.number || (github.event_name == 'push' &&
+    github.ref_type == 'branch' && github.ref) || format('{0}-{1}', github.ref,
+    github.sha) }}
+  cancel-in-progress: >-
+    ${{ github.event_name == 'pull_request' || (github.event_name == 'push' &&
+    github.ref_type == 'branch') }}
 
 jobs:
   # Which check jobs this run needs. A pull request runs the jobs whose
@@ -96,7 +105,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@v0.6.2
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           components: rustfmt
           build-warnings: ''
@@ -135,7 +144,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@v0.6.2
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           components: clippy
           build-warnings: ''
@@ -155,7 +164,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/cargo-deny@v0.6.2
+      - uses: kryptic-sh/actions/cargo-deny@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
 
   # A second, independent RustSec scan: plain `cargo audit` covers the whole
   # lockfile, without deny.toml's target filter or advisory ignore list, and
@@ -167,7 +176,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/cargo-audit@v0.6.2
+      - uses: kryptic-sh/actions/cargo-audit@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
 
   machete:
     name: cargo-machete
@@ -176,7 +185,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/machete@v0.6.2
+      - uses: kryptic-sh/actions/machete@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
 
   # A short run per target, on every PR that touches what the targets fuzz.
   # A red run fails `ci-result`, which blocks review; `build` and `build-musl`
@@ -245,7 +254,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@v0.6.2
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           build-warnings: ''
       - uses: taiki-e/install-action@nextest
@@ -276,7 +285,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@v0.6.2
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           build-warnings: ''
       - name: Build pikr (release)
@@ -344,7 +353,7 @@ jobs:
       - run:
           sudo apt-get update && sudo apt-get install -y sway wtype
           mesa-vulkan-drivers
-      - uses: kryptic-sh/actions/rust-setup@v0.6.2
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           build-warnings: ''
       - run: cargo build --release --bin pikr --locked
@@ -366,7 +375,7 @@ jobs:
       - run:
           sudo apt-get update && sudo apt-get install -y sway wtype
           mesa-vulkan-drivers
-      - uses: kryptic-sh/actions/rust-setup@v0.6.2
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           build-warnings: ''
       - run: cargo build --release --bin pikr --locked
@@ -379,26 +388,35 @@ jobs:
   # The crates.io dry run: packages the `pikr` crate as `cargo publish`
   # would upload it and builds that package on its own, so a file left
   # out of the package or a dependency crates.io cannot resolve fails here
-  # on main, not at tag time with the GitHub release already out.
+  # on a push or manual run, not at tag time with the GitHub release already
+  # out. It runs on every event but a pull request; `publish-crates` is the
+  # publish, on `v*` tags.
   crate-package:
-    name: crates.io package (dry run)
+    name: crates.io package (dry run; publishes on v* tags)
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@v0.6.2
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           build-warnings: ''
       - run: cargo publish -p pikr --locked --dry-run
 
   # One check that sums the run up: it fails when a chosen job did not
-  # succeed, an unchosen one ran, or its needs and ci-scope.py's JOBS
-  # disagree, and writes the table to the run summary.
+  # succeed, an unchosen one ran, or its needs and ci-scope.py's JOBS plus the
+  # event-gated jobs below disagree, and writes the table to the run summary.
+  # The event-gated jobs are the ones ci-scope.py does not choose: the tag
+  # check and the packaging dry runs run on every event but a pull request,
+  # which skips them, and the release rehearsal runs on main only. The publish
+  # jobs are tag-only and stay out; `tag-release-status` covers them.
   ci-result:
     name: CI result
     needs:
       [
         changes,
+        preflight,
         fmt,
         prettier,
         clippy,
@@ -410,6 +428,11 @@ jobs:
         smoke,
         e2e,
         startup-gate,
+        crate-package,
+        build,
+        build-musl,
+        nfpm,
+        rehearse-release,
       ]
     if: always()
     runs-on: ubuntu-latest
@@ -424,12 +447,23 @@ jobs:
           if needs.pop("changes")["result"] != "success":
               sys.exit("choose jobs did not succeed, so no job was chosen")
           run = json.loads(os.environ["RUN"])
-          bad = sorted(set(needs) ^ set(run))
-          if bad:
-              sys.exit(f"ci-result's needs and ci-scope.py's JOBS differ: {bad}")
+          not_pr = os.environ["GITHUB_EVENT_NAME"] != "pull_request"
+          on_main = os.environ["GITHUB_REF"] == "refs/heads/main"
+          gated = {
+              "preflight": not_pr,
+              "crate-package": not_pr,
+              "build": not_pr,
+              "build-musl": not_pr,
+              "nfpm": not_pr,
+              "rehearse-release": on_main,
+          }
+          bad = sorted(set(needs) ^ (set(run) | set(gated)))
+          both = sorted(set(run) & set(gated))
+          if bad or both:
+              sys.exit(f"ci-result's needs, ci-scope.py's JOBS and the event-gated jobs differ: {bad}; in both ci-scope.py and the gated set: {both}")
           rows, failed = [], False
           for job, need in needs.items():
-              want = "success" if run[job] else "skipped"
+              want = "success" if {**run, **gated}[job] else "skipped"
               ok = need["result"] == want
               failed |= not ok
               rows.append(f"| `{job}` | {want} | {need['result']} | {'ok' if ok else 'FAILED'} |")
@@ -472,12 +506,12 @@ jobs:
             exit 1
           fi
       - if: startsWith(github.ref, 'refs/tags/v')
-        uses: kryptic-sh/actions/github-release@v0.6.2
+        uses: kryptic-sh/actions/github-release@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           dry-run: 'true'
 
   build:
-    name: Build ${{ matrix.target }}
+    name: Build ${{ matrix.target }} (dry run; publishes on v* tags)
     # Every quality gate and the tag check must be green before packaging
     # and publishing: test, fmt, prettier, clippy (all OSes), deny, audit,
     # machete, smoke (all OSes), the keyboard e2e suite, the startup time
@@ -501,10 +535,13 @@ jobs:
         startup-gate,
         crate-package,
       ]
-    # Skipped on PRs only — runs on every main push + tag + manual
-    # dispatch so packaging-code bugs surface BEFORE a release is cut.
+    # Skipped on PRs only — runs on every push, tag and manual dispatch so
+    # packaging-code bugs surface BEFORE a release is cut. Only
+    # `github-release` publishes what it builds, on `v*` tags.
     if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -544,7 +581,7 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Install Rust
-        uses: kryptic-sh/actions/rust-setup@v0.6.2
+        uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           targets: ${{ matrix.target }}
           build-warnings: ''
@@ -582,7 +619,7 @@ jobs:
       - name: Package (Linux / macOS)
         if: matrix.archive == 'tar.gz'
         run: |
-          TAG=${GITHUB_REF_NAME}
+          TAG=${GITHUB_REF_NAME//\//-}
           ARCHIVE="pikr-${TAG}-${{ matrix.target }}.tar.gz"
           mkdir -p dist
           cp target/${{ matrix.target }}/release/pikr${{ matrix.suffix }} dist/
@@ -598,7 +635,7 @@ jobs:
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
-          $TAG = $env:GITHUB_REF_NAME
+          $TAG = $env:GITHUB_REF_NAME -replace '/', '-'
           $ARCHIVE = "pikr-$TAG-${{ matrix.target }}.zip"
           New-Item -ItemType Directory -Force dist
           Copy-Item "target/${{ matrix.target }}/release/pikr${{ matrix.suffix }}" dist/
@@ -619,11 +656,13 @@ jobs:
 
   # Dynamically linked musl binary for Alpine. The musl target links
   # statically by default, and a static binary cannot dlopen libvulkan,
-  # which is how crcbl reaches the GPU, so this builds on Alpine itself
+  # which is how pikr reaches the GPU, so this builds on Alpine itself
   # with `-crt-static` and checks the result runs there. The `alpine` job
-  # packages the tarball it uploads.
+  # packages the tarball it uploads. Like `build`, it runs on every event but
+  # a pull request, and `github-release` publishes it on `v*` tags only.
   build-musl:
-    name: Build x86_64-unknown-linux-musl (Alpine)
+    name:
+      Build x86_64-unknown-linux-musl (Alpine) (dry run; publishes on v* tags)
     needs:
       [
         preflight,
@@ -641,7 +680,9 @@ jobs:
       ]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    container: alpine:latest
+    permissions:
+      contents: read
+    container: mirror.gcr.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
     steps:
       - name: Install build deps
         run: apk add --no-cache bash build-base curl git tar
@@ -680,7 +721,7 @@ jobs:
         run: |
           set -euo pipefail
           TARGET=x86_64-unknown-linux-musl
-          ARCHIVE="pikr-${GITHUB_REF_NAME}-${TARGET}.tar.gz"
+          ARCHIVE="pikr-${GITHUB_REF_NAME//\//-}-${TARGET}.tar.gz"
           mkdir -p dist
           cp "target/${TARGET}/release/pikr" README.md LICENSE dist/
           tar -czf "$ARCHIVE" -C dist .
@@ -703,12 +744,17 @@ jobs:
   # for github-release to attach.
   # Issues #11 (.deb) and #12 (.rpm).
   nfpm:
-    name: Package ${{ matrix.format }} (${{ matrix.arch.nfpm }})
+    name:
+      Package ${{ matrix.format }} (${{ matrix.arch.nfpm }}) (dry run; publishes
+      on v* tags)
     needs: [build]
-    # Skipped on PRs only — runs on every main push + tag + manual
-    # dispatch so packaging-code bugs surface BEFORE a release is cut.
+    # Skipped on PRs only — runs on every push, tag and manual dispatch so
+    # packaging-code bugs surface BEFORE a release is cut. Only
+    # `github-release` publishes what it builds, on `v*` tags.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -834,7 +880,7 @@ jobs:
           pattern: pikr-*
           merge-multiple: true
           path: dist
-      - uses: kryptic-sh/actions/github-release@v0.6.2
+      - uses: kryptic-sh/actions/github-release@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           files: dist/*
 
@@ -876,14 +922,14 @@ jobs:
         with:
           persist-credentials: false
       # No cache: the verify build is a one-off.
-      - uses: kryptic-sh/actions/rust-setup@v0.6.2
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           # Empty, so the toolchain action does not add its own warnings
           # setting; the workflow-level `RUSTFLAGS` still applies, so
           # warnings still fail the publish build, as in the check jobs.
           build-warnings: ''
           cache: 'false'
-      - uses: kryptic-sh/actions/crates-publish@v0.6.2
+      - uses: kryptic-sh/actions/crates-publish@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
       # The action returns once the sparse index lists the version; this
@@ -921,7 +967,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: kryptic-sh/actions/alpine-apk@v0.6.2
+      - uses: kryptic-sh/actions/alpine-apk@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           description: ${{ env.PKG_DESCRIPTION }}
           url: ${{ env.PKG_URL }}
@@ -960,7 +1006,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: kryptic-sh/actions/aur-bin@v0.6.2
+      - uses: kryptic-sh/actions/aur-bin@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           ssh-key: ${{ secrets.AUR_SSH_KEY }}
           description: ${{ env.AUR_DESCRIPTION }}
@@ -988,7 +1034,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: kryptic-sh/actions/brew-tap@v0.6.2
+      - uses: kryptic-sh/actions/brew-tap@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           ssh-key: ${{ secrets.BREW_SSH_KEY }}
           description: ${{ env.PKG_DESCRIPTION }}
@@ -1014,14 +1060,15 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: kryptic-sh/actions/scoop-bucket@v0.6.2
+      - uses: kryptic-sh/actions/scoop-bucket@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           ssh-key: ${{ secrets.SCOOP_SSH_KEY }}
           description: ${{ env.PKG_DESCRIPTION }}
           license: ${{ env.PKG_LICENSE }}
           depends: ${{ env.SCOOP_DEPENDS }}
 
-  # Rehearses the release on every push to main. The changelog must hold the
+  # Rehearses the release on every push to main, and on a manual run from
+  # main; a tag run and a pull request skip it. The changelog must hold the
   # section for the current version. crates-publish packages every crate,
   # runs `cargo publish --dry-run` on those not yet on crates.io, and
   # compares each published version with its upload by content. A published
@@ -1034,7 +1081,7 @@ jobs:
   # against the current version's release, once it exists. No token and no
   # `release` environment; a dry run reads no secret.
   rehearse-release:
-    name: Rehearse the release
+    name: Rehearse the release (dry run; publishes on v* tags)
     if: github.ref == 'refs/heads/main'
     needs: [fmt, clippy, test, deny]
     runs-on: ubuntu-latest
@@ -1047,7 +1094,7 @@ jobs:
           persist-credentials: false
       # Same setting as publish-crates, so the rehearsal builds with the same
       # flags.
-      - uses: kryptic-sh/actions/rust-setup@v0.6.2
+      - uses: kryptic-sh/actions/rust-setup@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           build-warnings: ''
           cache: 'false'
@@ -1057,11 +1104,11 @@ jobs:
           crate=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="pikr") | .version')
           echo "tag=v$crate" >> "$GITHUB_OUTPUT"
           echo "version=$crate" >> "$GITHUB_OUTPUT"
-      - uses: kryptic-sh/actions/github-release@v0.6.2
+      - uses: kryptic-sh/actions/github-release@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           tag: ${{ steps.version.outputs.tag }}
           dry-run: 'true'
-      - uses: kryptic-sh/actions/crates-publish@v0.6.2
+      - uses: kryptic-sh/actions/crates-publish@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           dry-run: 'true'
       # A stand-in for the release's musl tarball: alpine-apk only installs
@@ -1080,7 +1127,7 @@ jobs:
           cp README.md LICENSE stub/
           tar -czf "pikr-$TAG-x86_64-unknown-linux-musl.tar.gz" -C stub .
       - if: ${{ !contains(steps.version.outputs.version, '-') }}
-        uses: kryptic-sh/actions/alpine-apk@v0.6.2
+        uses: kryptic-sh/actions/alpine-apk@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           dry-run: 'true'
           tarball:
@@ -1121,7 +1168,7 @@ jobs:
               ;;
           esac
       - if: steps.released.outputs.exists == 'true'
-        uses: kryptic-sh/actions/aur-bin@v0.6.2
+        uses: kryptic-sh/actions/aur-bin@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           dry-run: 'true'
           tag: ${{ steps.version.outputs.tag }}
@@ -1133,7 +1180,7 @@ jobs:
           optdepends: ${{ env.AUR_OPTDEPENDS }}
           files: pkg/aur/LICENSE pkg/aur/.gitignore
       - if: steps.released.outputs.exists == 'true'
-        uses: kryptic-sh/actions/brew-tap@v0.6.2
+        uses: kryptic-sh/actions/brew-tap@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           dry-run: 'true'
           tag: ${{ steps.version.outputs.tag }}
@@ -1141,7 +1188,7 @@ jobs:
           homepage: ${{ env.PKG_URL }}
           license: ${{ env.PKG_LICENSE }}
       - if: steps.released.outputs.exists == 'true'
-        uses: kryptic-sh/actions/scoop-bucket@v0.6.2
+        uses: kryptic-sh/actions/scoop-bucket@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           dry-run: 'true'
           tag: ${{ steps.version.outputs.tag }}
@@ -1186,7 +1233,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: kryptic-sh/actions/ci-verdict@v0.6.2
+      - uses: kryptic-sh/actions/ci-verdict@70a74f0c11e1d292a9f60511fd4e47a1ee1da217 # v0.6.4
         with:
           needs: ${{ toJSON(needs) }}
           allow-skipped: alpine aur-bin brew-tap scoop-bucket

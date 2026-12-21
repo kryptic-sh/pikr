@@ -1,7 +1,8 @@
 # 04 — CI and release through kryptic-sh/actions
 
 pikr's CI and release call the shared composite actions of kryptic-sh/actions,
-pinned to an exact tag, in place of their own steps.
+pinned by commit with the release's tag in a comment (Dependabot bumps both), in
+place of their own steps.
 
 ## What moved
 
@@ -16,6 +17,9 @@ pinned to an exact tag, in place of their own steps.
 - A `rehearse-release` job on main runs every publish action in dry-run, the
   three package channels once the current version's release exists.
 - `tag-release-status` is the tag's verdict, through `ci-verdict`.
+- The packaging jobs (`build`, `build-musl`, `nfpm`, `crate-package`) are dry
+  runs on every push and manual run, named so; only the publish jobs run on `v*`
+  tags.
 
 ## What stays its own
 

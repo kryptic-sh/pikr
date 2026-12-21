@@ -37,9 +37,6 @@
   still lists `pkg/homebrew/pikr.rb.in` and `pkg/aur/PKGBUILD-bin.in`; it passes
   because `pkg/*` selects no job whether or not the files exist. Update the
   paths when `ci-scope.py` is next touched.
-- **The generated `.apk` has no `# Maintainer:` line.** `alpine-apk` has no
-  maintainer input, so the old `APKBUILD.in`'s header is gone. Needs an input in
-  kryptic-sh/actions if the line matters.
 - **Nothing tests a newer stable Rust.** The checks and the release build use
   the channel in `rust-toolchain.toml`, and Dependabot does not bump that file.
   Bump it by hand, or add a scheduled job on stable.

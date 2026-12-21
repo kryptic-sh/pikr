@@ -16,8 +16,8 @@ stack compiled into pikr).
 
 ## CI and release
 
-CI and release move onto the shared actions of kryptic-sh/actions, one tagged
-release at a time.
+CI and release move onto the shared actions of kryptic-sh/actions, pinned by
+commit with the release's tag in a comment.
 
 | Phase                                     | Status      |
 | ----------------------------------------- | ----------- |
