@@ -34,10 +34,6 @@
 - **`fuzz` does not gate the release.** `build` and `github-release` do not need
   it, as before (a fuzzer flake must not hold up packaging), though
   `tag-release-status` lists it. The other check jobs gate every publish job.
-- **`ci-scope.py`'s `test_packaging_runs_nothing` names deleted templates.** It
-  still lists `pkg/homebrew/pikr.rb.in` and `pkg/aur/PKGBUILD-bin.in`; it passes
-  because `pkg/*` selects no job whether or not the files exist. Update the
-  paths when `ci-scope.py` is next touched.
 - **Nothing tests a newer stable Rust.** The checks and the release build use
   the channel in `rust-toolchain.toml`, and Dependabot does not bump that file.
   Bump it by hand, or add a scheduled job on stable.

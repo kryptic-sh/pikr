@@ -6,9 +6,14 @@ place of their own steps.
 
 ## What moved
 
-- Checks: `rust-setup` (which follows `rust-toolchain.toml`, so the pinned
-  channel is the one tested), `cargo-deny`, `cargo-audit` and `machete`.
-  `cron.yml` runs the same deny and audit actions.
+- Checks: `rust-checks`, in one job per OS (`linux`, `windows`, `macos`), since
+  macOS runners are scarce and a job per check queued for one each time. It
+  follows `rust-toolchain.toml`, so the pinned channel is the one tested, and
+  runs clippy, the build, the tests and the doc tests, with rustfmt,
+  cargo-machete, cargo-deny and cargo-audit on Linux only. The smoke run is
+  steps of the same jobs. The e2e, startup gate, packaging and release jobs set
+  up Rust with `rust-setup`, but for `build-musl`. `cron.yml` runs the
+  `cargo-deny` and `cargo-audit` actions.
 - Release: a `preflight` job (tag against the workspace version, and a
   `github-release` dry run that needs the changelog's section), `github-release`
   once every build leg and check has passed, `crates-publish` with a check
@@ -28,8 +33,9 @@ place of their own steps.
 ## What stays its own
 
 - The fuzz jobs (nightly, their own cache), `build-musl` (an Alpine container),
-  the zig builds, the nfpm `.deb` and `.rpm` jobs, the smoke, e2e and startup
-  gates, the `crate-package` dry run and the scope-driven `ci-result`.
+  the zig builds, the nfpm `.deb` and `.rpm` jobs, the smoke steps, the e2e and
+  startup gates (the startup gate alone on its runner, as it measures time), the
+  `crate-package` dry run and the scope-driven `ci-result`.
 
 ## Left to do
 

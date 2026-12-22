@@ -54,8 +54,8 @@ working **on** pikr needs to know and the harness cannot infer.
 ## Security
 
 - The weekly `cron.yml` re-checks cargo-deny, cargo-audit and the fuzz targets
-  against a fresh advisory DB and a longer fuzz budget. Keep `ci.yml`'s twin
-  jobs in step with it.
+  against a fresh advisory DB and a longer fuzz budget. Keep `ci.yml`'s twins
+  (deny and audit in the `linux` job, and the `fuzz` job) in step with it.
 - No accept path runs a shell on a string built from untrusted text. Launches
   are `Command::new(program).args(args)`; the only two script strings are
   clipboard's `copy_script` (`id` parsed as `u64`) and ssh's pwsh and cmd arms.

@@ -1,13 +1,15 @@
 name: CI
 
-# Checks on Linux, macOS and Windows plus dependency hygiene. Every push and
-# manual run also builds the release binaries and packages as a dry run, and
-# a push to main rehearses the release; a `v*` tag publishes it: the GitHub
-# release with its notes and every archive and package, then crates.io and
-# the Alpine package, then the AUR, Homebrew and Scoop. The checks and the
-# release steps that have one are the shared actions of kryptic-sh/actions,
-# pinned by commit with the release's tag in a comment; see
-# docs/plan/04-ci-and-release.md.
+# The checks that run on every OS (clippy, tests, a smoke run) are one job each
+# for Linux, macOS and Windows, with rustfmt and dependency hygiene in the Linux
+# one; prettier, the fuzz targets, the e2e suite and the startup gate are Linux
+# jobs of their own. Every push and manual run also builds the release binaries
+# and packages as a dry run, and a push to main rehearses the release; a `v*`
+# tag publishes it: the GitHub release with its notes and every archive and
+# package, then crates.io and the Alpine package, then the AUR, Homebrew and
+# Scoop. The checks and the release steps that have one are the shared actions
+# of kryptic-sh/actions, pinned by commit with the release's tag in a comment;
+# see docs/plan/04-ci-and-release.md.
 
 on:
   pull_request:
@@ -21,7 +23,9 @@ env:
   # The jobs that install Rust through rust-setup pass `build-warnings: ''`:
   # its default (`deny`) would also fail a build on a cargo warning, such as
   # an unused dependency or a future-incompatibility notice, which these jobs
-  # never did. This flag denies the compiler's own warnings, as before.
+  # never did. `rust-checks` has no such input, so the jobs that use it set
+  # `CARGO_BUILD_WARNINGS: warn`, cargo's default, instead. This flag denies
+  # the compiler's own warnings, as before.
   RUSTFLAGS: '-D warnings'
   # mlugg/setup-zig still declares `using: node20` on its latest tag.
   # Opt JS actions into Node 24 now so the deprecation warning goes
@@ -51,12 +55,14 @@ jobs:
   # inputs its changed files touch (.github/scripts/ci-scope.py has the
   # rules, and the run summary lists every job with why it ran or skipped);
   # every other event runs them all, so main and tags are checked in full
-  # before the release jobs read the results.
+  # before the release jobs read the results. `deps` is not a job: it says
+  # whether `linux` runs cargo-deny and cargo-audit.
   changes:
     name: choose jobs
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.scope.outputs.run }}
+      deps: ${{ steps.scope.outputs.deps }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -69,26 +75,154 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            run=$(git diff --no-renames --name-only HEAD^1 HEAD | python3 .github/scripts/ci-scope.py)
+            chosen=$(git diff --no-renames --name-only HEAD^1 HEAD | python3 .github/scripts/ci-scope.py)
           else
-            run=$(python3 .github/scripts/ci-scope.py --all "a $GITHUB_EVENT_NAME run checks everything")
+            chosen=$(python3 .github/scripts/ci-scope.py --all "a $GITHUB_EVENT_NAME run checks everything")
           fi
-          echo "$run"
-          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "$chosen"
+          echo "$chosen" >> "$GITHUB_OUTPUT"
 
-  fmt:
-    name: rustfmt
+  # The checks that run on every OS are one job per OS, because macOS runners
+  # are scarce and a job per check queues for one each time. `rust-checks` runs
+  # clippy, the build, the tests and the doc tests; the steps after it run even
+  # when one of those failed. Every OS runs the suite because each has
+  # `#[cfg]`-gated arms (Windows drun AppsFolder collector and icon extraction,
+  # run-mode PATHEXT; unix XDG drun and state files) that no other OS's run
+  # compiles, let alone executes.
+  #
+  # Rustfmt, cargo-machete, cargo-deny and cargo-audit give the same verdict on
+  # every OS, so of the three jobs only this one runs them. It also lints the
+  # FreeBSD target. cargo-deny and cargo-audit run unless `deps` is `false`, so
+  # a missing value runs them. cargo-audit is a second, independent RustSec
+  # scan: it covers the whole lockfile, without deny.toml's target filter or
+  # advisory ignore list, and fails only on vulnerabilities, so a yank never
+  # turns it red.
+  linux:
+    name: Linux (fmt, clippy, tests, smoke, machete, deny, audit)
     needs: [changes]
-    if: fromJSON(needs.changes.outputs.run)['fmt']
+    if: fromJSON(needs.changes.outputs.run)['linux']
     runs-on: ubuntu-latest
+    env:
+      CARGO_BUILD_WARNINGS: warn
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
+      # A sans-serif face for `picker::icons::tests::svg_text_is_drawn` and a
+      # CJK face for the lazy-fallback-font test, installed rather than left
+      # to the runner image; Windows and macOS ship both.
+      - run:
+          sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
+          fonts-ipafont-gothic
+      - id: checks
+        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
         with:
-          components: rustfmt
-          build-warnings: ''
-          cache: 'false'
-      - run: cargo fmt --all --check
+          extra-clippy-args: --all-features
+          nextest-args: --no-fail-fast
+          fmt: 'true'
+          machete: 'true'
+          deny: ${{ needs.changes.outputs.deps != 'false' }}
+          audit: ${{ needs.changes.outputs.deps != 'false' }}
+      # FreeBSD has no runner here; linting its target from Linux at least
+      # compiles the FreeBSD arms (no link, no run).
+      - name: Clippy for FreeBSD
+        if: ${{ !cancelled() && steps.checks.outputs.setup-ok == 'true' }}
+        shell: bash
+        run: |
+          rustup target add x86_64-unknown-freebsd
+          cargo clippy --target x86_64-unknown-freebsd --all-targets --all-features --workspace -- -D warnings
+      # CLI-only smoke: build pikr in release, run `--version` and `--help`,
+      # assert exit 0. Catches link errors, missing runtime libs (VCRUNTIME on
+      # Windows, dyld load on macOS) and panic-on-init bugs without standing up
+      # a display server, before a PR merges: the tests above never run a
+      # release binary, and the release builds skip pull requests.
+      - &release-build
+        name: Build pikr (release)
+        id: release
+        if: ${{ !cancelled() && steps.checks.outputs.setup-ok == 'true' }}
+        run: cargo build --release --locked --bin pikr
+      - &smoke-version
+        name: Smoke --version
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT=$(./target/release/pikr --version)
+          echo "$OUT"
+          echo "$OUT" | grep -q '^pikr ' || { echo "::error::--version did not start with 'pikr '"; exit 1; }
+      - &smoke-help
+        name: Smoke --help
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT=$(./target/release/pikr --help)
+          echo "$OUT" | head -20
+          echo "$OUT" | grep -q -- '--show' || { echo "::error::--help missing --show flag"; exit 1; }
+
+  # The `linux` job's checks that depend on the OS. The smoke steps are its own:
+  # pikr.exe is a GUI-subsystem program, which a shell does not wait for.
+  windows:
+    name: Windows (clippy, tests, smoke)
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['windows']
+    runs-on: windows-latest
+    env:
+      CARGO_BUILD_WARNINGS: warn
+    steps:
+      - uses: actions/checkout@v6
+      - id: checks
+        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+        with:
+          extra-clippy-args: --all-features
+          nextest-args: --no-fail-fast
+      - *release-build
+      - name: Smoke --version
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        shell: pwsh
+        # pikr.exe is built with `windows_subsystem = "windows"` so the `&`
+        # operator returns immediately (pwsh doesn't wait on GUI-subsystem
+        # processes and stdout isn't piped back). `Start-Process -Wait -PassThru
+        # -RedirectStandardOutput` does both: waits for exit and pipes stdout
+        # to a file we can `Get-Content`.
+        run: |
+          $proc = Start-Process -FilePath ./target/release/pikr.exe -ArgumentList '--version' -Wait -PassThru -NoNewWindow -RedirectStandardOutput version.out -RedirectStandardError version.err
+          if ($proc.ExitCode -ne 0) {
+            Write-Output "--- stderr ---"; Get-Content version.err
+            Write-Error "--version exit $($proc.ExitCode)"; exit 1
+          }
+          $OUT = (Get-Content version.out -Raw).Trim()
+          Write-Output $OUT
+          if ($OUT -notmatch '^pikr ') { Write-Error "--version did not start with 'pikr '"; exit 1 }
+      - name: Smoke --help
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath ./target/release/pikr.exe -ArgumentList '--help' -Wait -PassThru -NoNewWindow -RedirectStandardOutput help.out -RedirectStandardError help.err
+          if ($proc.ExitCode -ne 0) {
+            Write-Output "--- stderr ---"; Get-Content help.err
+            Write-Error "--help exit $($proc.ExitCode)"; exit 1
+          }
+          $OUT = Get-Content help.out -Raw
+          Write-Output (($OUT -split "`n") | Select-Object -First 20)
+          if ($OUT -notmatch '--show') { Write-Error "--help missing --show flag"; exit 1 }
+
+  # The `linux` job's checks that depend on the OS.
+  macos:
+    name: macOS (clippy, tests, smoke)
+    needs: [changes]
+    if: fromJSON(needs.changes.outputs.run)['macos']
+    runs-on: macos-latest
+    env:
+      CARGO_BUILD_WARNINGS: warn
+    steps:
+      - uses: actions/checkout@v6
+      - id: checks
+        uses: kryptic-sh/actions/rust-checks@65098181195a7b93a1ff7e4c8ce8c8332a4591e5 # v0.8.1
+        with:
+          extra-clippy-args: --all-features
+          nextest-args: --no-fail-fast
+      - *release-build
+      - *smoke-version
+      - *smoke-help
 
   prettier:
     name: prettier (markdown, workflows)
@@ -105,65 +239,6 @@ jobs:
         run: >-
           git ls-files -z '*.md' '*.yml' '*.yaml' | xargs -0 npx --yes
           prettier@3.8.3 --check
-
-  clippy:
-    name: clippy ${{ matrix.os }}
-    needs: [changes]
-    if: fromJSON(needs.changes.outputs.run)['clippy']
-    strategy:
-      fail-fast: false
-      matrix:
-        # All three OSes are required gates — the release pipeline
-        # (`build` needs this job) does not run until every clippy row
-        # is green. The macOS / Windows rows were advisory while the
-        # layer-shell fork couldn't build on those targets; they compile
-        # and lint clean now, so the continue-on-error guard is gone.
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
-        with:
-          components: clippy
-          build-warnings: ''
-      - run:
-          cargo clippy --all-targets --all-features --workspace -- -D warnings
-      # FreeBSD has no runner here; linting its target from Linux at least
-      # compiles the FreeBSD arms (no link, no run).
-      - if: matrix.os == 'ubuntu-latest'
-        run: |
-          rustup target add x86_64-unknown-freebsd
-          cargo clippy --target x86_64-unknown-freebsd --all-targets --all-features --workspace -- -D warnings
-
-  deny:
-    name: cargo-deny
-    needs: [changes]
-    if: fromJSON(needs.changes.outputs.run)['deny']
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/cargo-deny@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
-
-  # A second, independent RustSec scan: plain `cargo audit` covers the whole
-  # lockfile, without deny.toml's target filter or advisory ignore list, and
-  # fails only on vulnerabilities, so a yank never turns this red.
-  audit:
-    name: cargo-audit
-    needs: [changes]
-    if: fromJSON(needs.changes.outputs.run)['audit']
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/cargo-audit@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
-
-  machete:
-    name: cargo-machete
-    needs: [changes]
-    if: fromJSON(needs.changes.outputs.run)['machete']
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/machete@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
 
   # A short run per target, on every PR that touches what the targets fuzz.
   # A red run fails `ci-result`, which blocks review; `build` and `build-musl`
@@ -199,7 +274,8 @@ jobs:
           tool: cargo-fuzz
       - name: Seed the corpus
         run: sh fuzz/seed-corpus.sh
-      # The fuzz crate is outside the workspace, so `fmt` never sees it.
+      # The fuzz crate is outside the workspace, so the `linux` job's rustfmt
+      # never sees it.
       - name: Check formatting
         run: cargo +nightly fmt --manifest-path fuzz/Cargo.toml -- --check
       # The triple is pinned on purpose: install-action installs the musl build
@@ -216,103 +292,6 @@ jobs:
           name: crash-${{ matrix.target }}
           path: fuzz/artifacts/${{ matrix.target }}/
           retention-days: 30
-
-  test:
-    name: test ${{ matrix.os }}
-    needs: [changes]
-    if: fromJSON(needs.changes.outputs.run)['test']
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # All three shipped platforms run the suite: each OS has
-        # `#[cfg]`-gated arms (Windows drun AppsFolder collector and icon
-        # extraction, run-mode PATHEXT; unix XDG drun and state files) that
-        # no other OS's run compiles, let alone executes.
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
-        with:
-          build-warnings: ''
-      - uses: taiki-e/install-action@nextest
-      # A sans-serif face for `picker::icons::tests::svg_text_is_drawn` and a
-      # CJK face for the lazy-fallback-font test, installed rather than left
-      # to the runner image; Windows and macOS ship both.
-      - if: runner.os == 'Linux'
-        run:
-          sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
-          fonts-ipafont-gothic
-      - run: cargo nextest run --workspace --locked --no-fail-fast
-
-  smoke:
-    name: smoke ${{ matrix.os }}
-    needs: [changes]
-    if: fromJSON(needs.changes.outputs.run)['smoke']
-    # CLI-only smoke: build pikr in release, run `--version` and `--help`,
-    # assert exit 0. Catches link errors, missing runtime libs (VCRUNTIME on
-    # Windows, dyld load on macOS) and panic-on-init bugs
-    # without standing up a display server. Runs on every PR that touches
-    # what builds pikr, so a crash that only manifests on macOS/Windows fails
-    # review BEFORE merge — filling the gap between `test`, which never runs
-    # a release binary, and the no-runtime build matrix.
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
-        with:
-          build-warnings: ''
-      - name: Build pikr (release)
-        run: cargo build --release --locked --bin pikr
-      - name: Smoke --version (Unix)
-        if: matrix.os != 'windows-latest'
-        shell: bash
-        run: |
-          set -euo pipefail
-          OUT=$(./target/release/pikr --version)
-          echo "$OUT"
-          echo "$OUT" | grep -q '^pikr ' || { echo "::error::--version did not start with 'pikr '"; exit 1; }
-      - name: Smoke --help (Unix)
-        if: matrix.os != 'windows-latest'
-        shell: bash
-        run: |
-          set -euo pipefail
-          OUT=$(./target/release/pikr --help)
-          echo "$OUT" | head -20
-          echo "$OUT" | grep -q -- '--show' || { echo "::error::--help missing --show flag"; exit 1; }
-      - name: Smoke --version (Windows)
-        if: matrix.os == 'windows-latest'
-        shell: pwsh
-        # pikr.exe is built with `windows_subsystem = "windows"` so the `&`
-        # operator returns immediately (pwsh doesn't wait on GUI-subsystem
-        # processes and stdout isn't piped back). `Start-Process -Wait -PassThru
-        # -RedirectStandardOutput` does both: waits for exit and pipes stdout
-        # to a file we can `Get-Content`.
-        run: |
-          $proc = Start-Process -FilePath ./target/release/pikr.exe -ArgumentList '--version' -Wait -PassThru -NoNewWindow -RedirectStandardOutput version.out -RedirectStandardError version.err
-          if ($proc.ExitCode -ne 0) {
-            Write-Output "--- stderr ---"; Get-Content version.err
-            Write-Error "--version exit $($proc.ExitCode)"; exit 1
-          }
-          $OUT = (Get-Content version.out -Raw).Trim()
-          Write-Output $OUT
-          if ($OUT -notmatch '^pikr ') { Write-Error "--version did not start with 'pikr '"; exit 1 }
-      - name: Smoke --help (Windows)
-        if: matrix.os == 'windows-latest'
-        shell: pwsh
-        run: |
-          $proc = Start-Process -FilePath ./target/release/pikr.exe -ArgumentList '--help' -Wait -PassThru -NoNewWindow -RedirectStandardOutput help.out -RedirectStandardError help.err
-          if ($proc.ExitCode -ne 0) {
-            Write-Output "--- stderr ---"; Get-Content help.err
-            Write-Error "--help exit $($proc.ExitCode)"; exit 1
-          }
-          $OUT = Get-Content help.out -Raw
-          Write-Output (($OUT -split "`n") | Select-Object -First 20)
-          if ($OUT -notmatch '--show') { Write-Error "--help missing --show flag"; exit 1 }
 
   e2e:
     name: e2e keyboard
@@ -339,12 +318,15 @@ jobs:
 
   startup-gate:
     name: startup e2e time gate (solo)
-    # Runs only after the full test suite, as its own job on a fresh runner,
-    # so the external launch→accept→exit measurement gets the whole machine.
+    # Runs only after every OS's check job, the full test suite among them, as
+    # its own job on a fresh runner, so the external launch→accept→exit
+    # measurement gets the whole machine. Any failure in those jobs (rustfmt,
+    # clippy, an advisory or the smoke run as well as a test) skips it; the run
+    # is red then anyway.
     # This job deliberately FAILS the workflow when pikr is slow: the 500 ms
     # gate (same as the usable-startup target) is a regression tripwire.
     runs-on: ubuntu-latest
-    needs: [changes, test]
+    needs: [changes, linux, windows, macos]
     if: fromJSON(needs.changes.outputs.run)['startup-gate']
     steps:
       - uses: actions/checkout@v6
@@ -395,15 +377,11 @@ jobs:
       [
         changes,
         preflight,
-        fmt,
+        linux,
+        windows,
+        macos,
         prettier,
-        clippy,
-        deny,
-        audit,
-        machete,
         fuzz,
-        test,
-        smoke,
         e2e,
         startup-gate,
         crate-package,
@@ -489,24 +467,19 @@ jobs:
   build:
     name: Build ${{ matrix.target }} (dry run; publishes on v* tags)
     # Every quality gate and the tag check must be green before packaging
-    # and publishing: test, fmt, prettier, clippy (all OSes), deny, audit,
-    # machete, smoke (all OSes), the keyboard e2e suite, the startup time
-    # gate, and the crates.io package build. A failure anywhere skips this
-    # job, which cascades to nfpm → github-release → crates.io, Alpine and
-    # the package channels, so deploy fails closed. The `fuzz` smoke run is
-    # the one exception: it is advisory for packaging, so a fuzzer flake
-    # never blocks a release.
+    # and publishing: each OS's check job, prettier, the keyboard e2e suite,
+    # the startup time gate, and the crates.io package build. A failure
+    # anywhere skips this job, which cascades to nfpm → github-release →
+    # crates.io, Alpine and the package channels, so deploy fails closed. The
+    # `fuzz` smoke run is the one exception: it is advisory for packaging, so
+    # a fuzzer flake never blocks a release.
     needs:
       [
         preflight,
-        test,
-        fmt,
+        linux,
+        windows,
+        macos,
         prettier,
-        clippy,
-        deny,
-        audit,
-        machete,
-        smoke,
         e2e,
         startup-gate,
         crate-package,
@@ -635,14 +608,10 @@ jobs:
     needs:
       [
         preflight,
-        test,
-        fmt,
+        linux,
+        windows,
+        macos,
         prettier,
-        clippy,
-        deny,
-        audit,
-        machete,
-        smoke,
         e2e,
         startup-gate,
         crate-package,
@@ -858,14 +827,10 @@ jobs:
         build,
         build-musl,
         nfpm,
-        fmt,
+        linux,
+        windows,
+        macos,
         prettier,
-        clippy,
-        deny,
-        audit,
-        machete,
-        test,
-        smoke,
         e2e,
         startup-gate,
         crate-package,
@@ -901,14 +866,10 @@ jobs:
     name: Publish to crates.io
     needs:
       [
-        fmt,
+        linux,
+        windows,
+        macos,
         prettier,
-        clippy,
-        deny,
-        audit,
-        machete,
-        test,
-        smoke,
         e2e,
         startup-gate,
         crate-package,
@@ -1084,7 +1045,7 @@ jobs:
   rehearse-release:
     name: Rehearse the release (dry run; publishes on v* tags)
     if: github.ref == 'refs/heads/main'
-    needs: [fmt, clippy, test, deny]
+    needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -1191,15 +1152,11 @@ jobs:
     needs:
       [
         preflight,
-        fmt,
+        linux,
+        windows,
+        macos,
         prettier,
-        clippy,
-        deny,
-        audit,
-        machete,
         fuzz,
-        test,
-        smoke,
         e2e,
         startup-gate,
         crate-package,

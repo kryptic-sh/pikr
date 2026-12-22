@@ -11,10 +11,10 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
-# ci.yml's `deny`, `audit` and `fuzz` jobs see whatever advisory DB and
-# short fuzz budget were current when the push ran, so a quiet repo never
-# notices a new RustSec advisory. These re-check it weekly against a freshly
-# fetched database and a longer run.
+# ci.yml's cargo-deny and cargo-audit, in its `linux` job, and its `fuzz` job
+# see whatever advisory DB and short fuzz budget were current when the push ran,
+# so a quiet repo never notices a new RustSec advisory. These re-check it weekly
+# against a freshly fetched database and a longer run.
 jobs:
   deny:
     name: cargo-deny (fresh advisory DB)
@@ -22,12 +22,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      # The same action as ci.yml's `deny` job, so the two checks stay in
-      # step.
+      # The same command as `rust-checks` runs in ci.yml's `linux` job. Each
+      # takes its cargo-deny version from the kryptic-sh/actions release it is
+      # pinned to.
       - uses: kryptic-sh/actions/cargo-deny@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         timeout-minutes: 10
 
-  # The same re-check for ci.yml's `audit` job.
+  # The same re-check for cargo-audit in ci.yml's `linux` job.
   audit:
     name: cargo-audit (fresh advisory DB)
     runs-on: ubuntu-latest
@@ -63,7 +64,8 @@ jobs:
           tool: cargo-fuzz
       - name: Seed the corpus
         run: sh fuzz/seed-corpus.sh
-      # The fuzz crate is outside the workspace, so `fmt` never sees it.
+      # The fuzz crate is outside the workspace, so the rustfmt check in
+      # ci.yml's `linux` job never sees it.
       - name: Check formatting
         run: cargo +nightly fmt --manifest-path fuzz/Cargo.toml -- --check
       # The triple is pinned on purpose: install-action installs the musl build

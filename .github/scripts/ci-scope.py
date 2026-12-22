@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Choose which ci.yml check jobs a pull request needs, from its changed files.
 
-Reads the changed paths, one per line, on stdin. Prints one JSON object mapping
-each job id in JOBS to true (run it) or false (skip it), and writes a Markdown
-table of the choices and their reasons to the file named by
-$GITHUB_STEP_SUMMARY when that is set.
+Reads the changed paths, one per line, on stdin. Prints two step outputs:
+`run=` and one JSON object mapping each job id in JOBS to true (run it) or false
+(skip it), then `deps=` and whether the linux job runs cargo-deny and
+cargo-audit. Writes a Markdown table of the choices and their reasons to the
+file named by $GITHUB_STEP_SUMMARY when that is set.
 
 A path no rule below recognises selects every job: a file this script does not
-know about is one it cannot prove harmless. `--all REASON` selects every job
+know about is one it cannot prove harmless. `--all REASON` selects every choice
 without reading stdin (pushes, tags and manual runs). `--self-test` checks the
 rules against fixed path lists.
 
@@ -28,27 +29,31 @@ from fnmatch import fnmatch
 # added to both; one gated on a name missing here would read null and be
 # skipped on every event.
 JOBS = [
-    "fmt",
+    "linux",
+    "windows",
+    "macos",
     "prettier",
-    "clippy",
-    "deny",
-    "audit",
-    "machete",
     "fuzz",
-    "test",
-    "smoke",
     "e2e",
     "startup-gate",
 ]
 
-# Jobs that format, lint, test or check the unused dependencies of the whole
-# workspace: any crate selects them. deny and audit read only the manifests
-# and the lockfile, so a crate's Cargo.toml selects them on their own.
-WORKSPACE_JOBS = ["fmt", "clippy", "machete", "test"]
+# cargo-deny and cargo-audit: checks inside the linux job, not a job. They read
+# only the manifests, the lockfile and deny.toml, and a new advisory can fail
+# them with no change here, so a pull request that touches none of their inputs
+# runs linux without them. Whatever selects DEPS must select linux too.
+DEPS = "deps"
+
+# Everything choose() decides.
+CHOICES = JOBS + [DEPS]
+
+# Jobs that lint, test or, on linux, format or check the unused dependencies of
+# the whole workspace: any crate selects them.
+WORKSPACE_JOBS = ["linux", "windows", "macos"]
 
 # Jobs that build or run the pikr crate. fuzz links it into each fuzz target,
 # so a change to pikr is a change to what they fuzz; xtask does not.
-PIKR_JOBS = WORKSPACE_JOBS + ["fuzz", "smoke", "e2e", "startup-gate"]
+PIKR_JOBS = WORKSPACE_JOBS + ["fuzz", "e2e", "startup-gate"]
 
 # Workspace members, by directory, and the jobs a change inside each selects.
 CRATES = {
@@ -82,22 +87,22 @@ NOTHING = [
 
 # Paths outside the crates that some jobs read. Checked before NOTHING.
 EXTRA = {
-    # audit reads only the manifests and the lockfile, not deny's config.
-    "deny.toml": ["deny"],
-    "rustfmt.toml": ["fmt"],
+    "deny.toml": ["linux", DEPS],
+    # The linux job runs rustfmt and cargo-machete.
+    "rustfmt.toml": ["linux"],
     ".prettierrc": ["prettier"],
     # cargo-machete and prettier both skip files .gitignore lists, so it can
     # change either verdict.
-    ".gitignore": ["machete", "prettier"],
-    # Run by apps/pikr/tests/smoke.rs, which the test job runs.
-    "scripts/test-startup-readiness.sh": ["test"],
+    ".gitignore": ["linux", "prettier"],
+    # Run by apps/pikr/tests/smoke.rs, which each OS's job runs.
+    "scripts/test-startup-readiness.sh": WORKSPACE_JOBS,
 }
 
 # Paths outside the crates that one job reads, by pattern rather than whole
 # path. `fuzz/` is its own crate, outside the workspace and built only under
 # `cargo fuzz`, so a change inside it runs the fuzz job alone: the workspace
-# jobs do not read it, and deny/audit read the workspace lockfile rather than
-# the fuzz crate's own.
+# jobs do not read it, and cargo-deny and cargo-audit read the workspace
+# lockfile rather than the fuzz crate's own.
 EXTRA_PATTERNS = {
     "fuzz/*": ["fuzz"],
 }
@@ -130,8 +135,8 @@ def crate_of(path):
 
 
 def choose(paths):
-    """{job: [reasons]}; a job with no reason is skipped."""
-    reasons = {job: [] for job in JOBS}
+    """{choice: [reasons]}; a choice with no reason is skipped."""
+    reasons = {choice: [] for choice in CHOICES}
 
     def select(jobs, why):
         for job in jobs:
@@ -145,12 +150,12 @@ def choose(paths):
             select(["prettier"], f"`{path}` is checked by prettier")
         crate = crate_of(path)
         if matches(path, EVERYTHING):
-            select(JOBS, f"`{path}` affects every job")
+            select(CHOICES, f"`{path}` affects every job")
         elif crate:
             why = f"crate `{crate}` changed"
             select(CRATES[crate], why)
             if path == f"{crate}/Cargo.toml":
-                select(["deny", "audit"], why)
+                select([DEPS], why)
         elif path in EXTRA:
             select(EXTRA[path], f"`{path}` changed")
         elif jobs := extra_pattern_jobs(path):
@@ -158,7 +163,7 @@ def choose(paths):
         elif matches(path, NOTHING):
             continue
         else:
-            select(JOBS, f"`{path}` matches no rule")
+            select(CHOICES, f"`{path}` matches no rule")
     return reasons
 
 
@@ -168,11 +173,12 @@ def summary(reasons, header):
         "| job | runs | why |",
         "| --- | --- | --- |",
     ]
-    for job in JOBS:
-        why = reasons[job]
+    for choice in CHOICES:
+        why = reasons[choice]
+        name = "cargo-deny and cargo-audit in `linux`" if choice == DEPS else f"`{choice}`"
         lines.append(
-            f"| `{job}` | {'yes' if why else 'skipped'} | "
-            f"{'; '.join(why) if why else 'no changed file is an input of this job'} |"
+            f"| {name} | {'yes' if why else 'skipped'} | "
+            f"{'; '.join(why) if why else 'no changed file is an input'} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -189,12 +195,12 @@ class Rules(unittest.TestCase):
 
     def test_packaging_runs_nothing(self):
         self.assertEqual(
-            self.run_for("pkg/homebrew/pikr.rb.in", "pkg/aur/PKGBUILD-bin.in", "LICENSE"),
+            self.run_for("pkg/nfpm/nfpm.yaml.in", "pkg/aur/.gitignore", "LICENSE"),
             set(),
         )
 
     def test_unknown_path_runs_everything(self):
-        self.assertEqual(self.run_for("docs/a.md", "scripts/new.sh"), set(JOBS))
+        self.assertEqual(self.run_for("docs/a.md", "scripts/new.sh"), set(CHOICES))
 
     def test_ci_inputs_run_everything(self):
         for p in (
@@ -205,7 +211,7 @@ class Rules(unittest.TestCase):
             "Cargo.lock",
             "rust-toolchain.toml",
         ):
-            self.assertEqual(self.run_for(p), set(JOBS), p)
+            self.assertEqual(self.run_for(p), set(CHOICES), p)
 
     def test_pikr_source_runs_the_pikr_jobs(self):
         self.assertEqual(self.run_for("apps/pikr/src/main.rs"), set(PIKR_JOBS))
@@ -216,8 +222,8 @@ class Rules(unittest.TestCase):
         self.assertIn("fuzz", self.run_for("apps/pikr/src/main.rs"))
 
     def test_fuzz_crate_runs_only_the_fuzz_job(self):
-        # Outside the workspace, with its own lockfile: no workspace job and
-        # neither advisory check reads it.
+        # Outside the workspace, with its own lockfile: neither a workspace
+        # job nor cargo-deny and cargo-audit read it.
         self.assertEqual(
             self.run_for(
                 "fuzz/Cargo.toml",
@@ -232,44 +238,49 @@ class Rules(unittest.TestCase):
     def test_xtask_runs_the_workspace_jobs(self):
         self.assertEqual(self.run_for("xtask/src/main.rs"), set(WORKSPACE_JOBS))
 
-    def test_crate_manifest_adds_deny_and_audit(self):
+    def test_crate_manifest_adds_deps(self):
         self.assertEqual(
-            self.run_for("apps/pikr/Cargo.toml"), set(PIKR_JOBS) | {"deny", "audit"}
+            self.run_for("apps/pikr/Cargo.toml"), set(PIKR_JOBS) | {DEPS}
         )
         self.assertEqual(
-            self.run_for("xtask/Cargo.toml"), set(WORKSPACE_JOBS) | {"deny", "audit"}
+            self.run_for("xtask/Cargo.toml"), set(WORKSPACE_JOBS) | {DEPS}
         )
 
     def test_root_files_select_their_jobs(self):
         expected = {
-            "deny.toml": {"deny"},
-            "rustfmt.toml": {"fmt"},
+            "deny.toml": {"linux", DEPS},
+            "rustfmt.toml": {"linux"},
             ".prettierrc": {"prettier"},
-            ".gitignore": {"machete", "prettier"},
-            "scripts/test-startup-readiness.sh": {"test"},
+            ".gitignore": {"linux", "prettier"},
+            "scripts/test-startup-readiness.sh": {"linux", "windows", "macos"},
         }
         self.assertEqual(set(expected), set(EXTRA))
         for path, jobs in expected.items():
             self.assertEqual(self.run_for(path), jobs, path)
 
-    def test_startup_gate_never_runs_without_test(self):
-        # startup-gate needs test in ci.yml, so a run choosing it without test
-        # would skip it instead.
+    def test_choices_come_with_the_jobs_they_need(self):
+        # startup-gate needs every OS's job in ci.yml, so a run choosing it
+        # without one would skip it instead; deps is read by linux alone, so
+        # without linux it would check nothing.
         for paths in (
             ["apps/pikr/src/main.rs"],
+            ["apps/pikr/Cargo.toml"],
             ["xtask/src/main.rs"],
+            ["xtask/Cargo.toml"],
             ["Cargo.lock"],
             *([p] for p in EXTRA),
         ):
             chosen = self.run_for(*paths)
             if "startup-gate" in chosen:
-                self.assertIn("test", chosen, paths)
+                self.assertLessEqual({"linux", "windows", "macos"}, chosen, paths)
+            if DEPS in chosen:
+                self.assertIn("linux", chosen, paths)
 
-    def test_every_job_has_a_scoped_rule(self):
-        # Each job is chosen by some path short of the select-everything
+    def test_every_choice_has_a_scoped_rule(self):
+        # Each choice is chosen by some path short of the select-everything
         # rules, so none is reachable only through them.
         self.assertEqual(
-            self.run_for("apps/pikr/Cargo.toml", "docs/backlog.md"), set(JOBS)
+            self.run_for("apps/pikr/Cargo.toml", "docs/backlog.md"), set(CHOICES)
         )
 
 
@@ -279,7 +290,7 @@ def main():
         result = unittest.main(argv=[sys.argv[0]], exit=False).result
         sys.exit(0 if result.wasSuccessful() else 1)
     if args[:1] == ["--all"] and len(args) == 2:
-        reasons = {job: [args[1]] for job in JOBS}
+        reasons = {choice: [args[1]] for choice in CHOICES}
         header = f"Every job runs: {args[1]}."
     elif not args:
         paths = [line.strip() for line in sys.stdin if line.strip()]
@@ -290,7 +301,8 @@ def main():
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write(summary(reasons, header))
-    print(json.dumps({job: bool(why) for job, why in reasons.items()}))
+    print("run=" + json.dumps({job: bool(reasons[job]) for job in JOBS}))
+    print("deps=" + json.dumps(bool(reasons[DEPS])))
 
 
 if __name__ == "__main__":
