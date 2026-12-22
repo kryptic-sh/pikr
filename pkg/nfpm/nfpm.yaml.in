@@ -5,21 +5,27 @@
 #
 # `arch` is nfpm's normalized form (amd64 / arm64); the tool translates
 # to the per-format native name (amd64 → x86_64 on rpm, arm64 → aarch64).
+#
+# The version, the description's summary line, the license, the homepage and
+# the maintainer come from pikr's Cargo.toml, read with `cargo metadata` by the
+# nfpm job in ci.yml; the prose under the summary is this file's own. The job
+# fills the one-line values in as quoted strings, so the placeholders stay
+# bare here.
 name: pikr
 arch: {ARCH}
 platform: linux
 version: {VERSION}
 section: x11
 priority: optional
-maintainer: mxaddict <mxaddict@kryptic.sh>
+maintainer: {MAINTAINER}
 description: |
-  Vim-modal application launcher — rofi replacement.
+  {DESCRIPTION}
   Modal editing (Insert / Normal / Visual), fuzzy matching with
   frecency scoring, per-mode query history, and Wayland layer-shell
   support.
 vendor: kryptic-sh
-homepage: https://pikr.kryptic.sh/
-license: MIT
+homepage: {HOMEPAGE}
+license: {LICENSE}
 
 # Binary layout. The tarball produced by the build matrix contains a
 # top-level `pikr` executable plus LICENSE / README; the CI job extracts
@@ -38,9 +44,9 @@ contents:
     file_info:
       mode: 0644
 
-# Format-specific runtime dependencies. crcbl loads every one of these with
-# dlopen, so the binary's ELF names none of them and this list is the only
-# place they are declared:
+# Format-specific runtime dependencies. pikr loads every one of these with
+# dlopen (through its crcbl crates), so the binary's ELF names none of them and
+# this list is the only place they are declared:
 # - libwayland-client and libxkbcommon for the Wayland window and keymaps
 # - the Vulkan loader for rendering, and a Vulkan driver for it to load
 # - fontconfig for font lookup

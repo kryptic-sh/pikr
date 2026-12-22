@@ -1,6 +1,6 @@
 [package]
 name = "pikr"
-description = "Vim-modal picker / launcher. Rofi replacement with hjkl keys."
+description = "Vim-modal picker and launcher, a rofi replacement with hjkl keys"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,28 @@ categories = ["command-line-utilities", "gui"]
 # The integration tests drive the workspace's scripts and a built binary
 # from the repository, so they cannot run from the published package.
 exclude = ["tests/"]
+
+# Package channel values Cargo has no field for, read by the kryptic-sh/actions
+# packaging actions (alpine-apk, aur-bin, scoop-bucket). The Linux ones are the
+# libraries the binary loads with dlopen, which the packagers' tracing cannot
+# see; the .deb and .rpm list theirs in pkg/nfpm/nfpm.yaml.in. The Alpine
+# package lists no X11 libraries: see the backlog.
+[package.metadata.kryptic.aur]
+depends = ["libxkbcommon", "wayland", "vulkan-icd-loader", "fontconfig"]
+optdepends = [
+    "vulkan-driver: a Vulkan driver for the loader to use (e.g. vulkan-radeon, vulkan-intel, nvidia-utils)",
+    "libxcb: the X11 fallback",
+    "libxkbcommon-x11: keymaps under the X11 fallback",
+    "xcb-util-cursor: themed pointer cursors under the X11 fallback",
+]
+
+[package.metadata.kryptic.alpine]
+depends = ["libxkbcommon", "wayland-libs-client", "vulkan-loader", "fontconfig"]
+
+# The Scoop package this one installs first: a font, from the nerd-fonts
+# bucket.
+[package.metadata.kryptic.scoop]
+depends = ["nerd-fonts/Hack-NF"]
 
 [[bin]]
 name = "pikr"

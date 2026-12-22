@@ -14,11 +14,13 @@ pub const KB_CUSTOM_EXIT_BASE: i32 = 10;
 /// Upper bound on `--kb-custom` bindings (exit codes 10–28, as in rofi).
 pub const KB_CUSTOM_MAX: usize = 19;
 
+// Its `--help` summary is the package `description` in `Cargo.toml` (`about`
+// with no value).
 #[derive(Parser, Debug, Clone)]
 #[command(
     name = "pikr",
     version,
-    about = "Vim-modal picker / launcher",
+    about,
     long_about = None,
 )]
 pub struct Cli {

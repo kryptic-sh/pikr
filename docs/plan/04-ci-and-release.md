@@ -13,7 +13,11 @@ place of their own steps.
   `github-release` dry run that needs the changelog's section), `github-release`
   once every build leg and check has passed, `crates-publish` with a check
   against the crates.io API, `alpine-apk`, then `aur-bin`, `brew-tap` and
-  `scoop-bucket`.
+  `scoop-bucket`. The four package actions read the package's metadata
+  (description, license, homepage, maintainer, binaries, and the dependencies in
+  `[package.metadata.kryptic]`) from `apps/pikr/Cargo.toml`, so their jobs check
+  the repository out first; the nfpm job reads the same values with
+  `cargo metadata` to render `pkg/nfpm/nfpm.yaml.in`.
 - A `rehearse-release` job on main runs every publish action in dry-run, the
   three package channels once the current version's release exists.
 - `tag-release-status` is the tag's verdict, through `ci-verdict`.

@@ -28,28 +28,6 @@ env:
   # quiet and we catch any upstream incompatibility early. Drop this
   # once setup-zig migrates to node24.
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
-  # The package channels' metadata, for the package jobs and their
-  # rehearsals. Single-line scalars: a folded one would end in a newline.
-  PKG_DESCRIPTION: Vim-modal application launcher — rofi replacement
-  PKG_URL: https://pikr.kryptic.sh/
-  PKG_LICENSE: MIT
-  AUR_DESCRIPTION:
-    Vim-modal application launcher — rofi replacement (binary release)
-  # Libraries the binary loads with dlopen, which the packagers' tracing
-  # cannot see: the Alpine and Arch names for them.
-  APK_DEPENDS: libxkbcommon wayland-libs-client vulkan-loader fontconfig
-  AUR_DEPENDS: libxkbcommon wayland vulkan-icd-loader fontconfig
-  # The Scoop package this one installs first: a font, from the nerd-fonts
-  # bucket.
-  SCOOP_DEPENDS: nerd-fonts/Hack-NF
-  # The AUR package's optional dependencies, one `package: reason` per line.
-  # A literal block, so the value ends in a newline, which the action
-  # ignores.
-  AUR_OPTDEPENDS: |
-    vulkan-driver: a Vulkan driver for the loader to use (e.g. vulkan-radeon, vulkan-intel, nvidia-utils)
-    libxcb: the X11 fallback
-    libxkbcommon-x11: keymaps under the X11 fallback
-    xcb-util-cursor: themed pointer cursors under the X11 fallback
 
 # A superseded run is cancelled only where that is safe. Each pull request has
 # one group and pushes to a branch share another, so a newer push cancels the
@@ -105,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           components: rustfmt
           build-warnings: ''
@@ -144,7 +122,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           components: clippy
           build-warnings: ''
@@ -164,7 +142,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/cargo-deny@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/cargo-deny@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
 
   # A second, independent RustSec scan: plain `cargo audit` covers the whole
   # lockfile, without deny.toml's target filter or advisory ignore list, and
@@ -176,7 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/cargo-audit@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/cargo-audit@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
 
   machete:
     name: cargo-machete
@@ -185,7 +163,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/machete@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/machete@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
 
   # A short run per target, on every PR that touches what the targets fuzz.
   # A red run fails `ci-result`, which blocks review; `build` and `build-musl`
@@ -254,7 +232,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           build-warnings: ''
       - uses: taiki-e/install-action@nextest
@@ -285,7 +263,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           build-warnings: ''
       - name: Build pikr (release)
@@ -353,7 +331,7 @@ jobs:
       - run:
           sudo apt-get update && sudo apt-get install -y sway wtype
           mesa-vulkan-drivers
-      - uses: kryptic-sh/actions/rust-setup@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           build-warnings: ''
       - run: cargo build --release --bin pikr --locked
@@ -375,7 +353,7 @@ jobs:
       - run:
           sudo apt-get update && sudo apt-get install -y sway wtype
           mesa-vulkan-drivers
-      - uses: kryptic-sh/actions/rust-setup@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           build-warnings: ''
       - run: cargo build --release --bin pikr --locked
@@ -399,7 +377,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v6
-      - uses: kryptic-sh/actions/rust-setup@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           build-warnings: ''
       - run: cargo publish -p pikr --locked --dry-run
@@ -498,15 +476,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The workspace version: the root manifest has no [package], so its
-          # first `version` line is [workspace.package]'s.
-          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="pikr") | .version')
           if [ "v$version" != "$TAG" ]; then
-            echo "::error::tag $TAG does not match workspace.package version v$version"
+            echo "::error::tag $TAG does not match pikr's Cargo.toml version v$version"
             exit 1
           fi
       - if: startsWith(github.ref, 'refs/tags/v')
-        uses: kryptic-sh/actions/github-release@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+        uses: kryptic-sh/actions/github-release@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           dry-run: 'true'
 
@@ -574,7 +550,7 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Install Rust
-        uses: kryptic-sh/actions/rust-setup@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+        uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           targets: ${{ matrix.target }}
           build-warnings: ''
@@ -772,13 +748,22 @@ jobs:
             | sudo tar -xz -C /usr/local/bin nfpm
           nfpm --version
 
-      - name: Resolve version
-        id: tag
+      # The package's metadata, from pikr's Cargo.toml, read as the
+      # kryptic-sh/actions package actions read it: the homepage falls back to
+      # the repository, and the maintainer is the first of the authors.
+      - name: Read the package metadata
+        id: meta
         shell: bash
         run: |
           set -euo pipefail
-          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name=="pikr")
+                | "version=\(.version)",
+                  "description=\(.description // "")",
+                  "license=\(.license // "")",
+                  "homepage=\(.homepage // (.repository // "" | sub("\\.git$"; "")))",
+                  "maintainer=\(.authors[0] // "")"' \
+            >> "$GITHUB_OUTPUT"
 
       - name: Download linux-gnu binary artifact
         uses: actions/download-artifact@v8
@@ -794,12 +779,38 @@ jobs:
 
       - name: Render nfpm config
         shell: bash
+        env:
+          ARCH: ${{ matrix.arch.nfpm }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          DESCRIPTION: ${{ steps.meta.outputs.description }}
+          LICENSE: ${{ steps.meta.outputs.license }}
+          HOMEPAGE: ${{ steps.meta.outputs.homepage }}
+          MAINTAINER: ${{ steps.meta.outputs.maintainer }}
         run: |
           set -euo pipefail
-          sed \
-            -e "s|{VERSION}|${{ steps.tag.outputs.version }}|g" \
-            -e "s|{ARCH}|${{ matrix.arch.nfpm }}|g" \
-            pkg/nfpm/nfpm.yaml.in > nfpm.yaml
+          # Bash's own substitution, with each value quoted so it is taken
+          # literally, rather than sed, which would read a `|`, `&` or `\` in a
+          # value as its own syntax. The one-line fields go in as JSON strings,
+          # which YAML reads as double-quoted scalars, so a ` #` or a leading
+          # `[`, `*` or `@` in a value cannot cut it short or break the file;
+          # the description goes in the `|` block as it is.
+          config=$(<pkg/nfpm/nfpm.yaml.in)
+          for key in ARCH VERSION DESCRIPTION LICENSE HOMEPAGE MAINTAINER; do
+            value=${!key}
+            if [ -z "$value" ]; then
+              echo "::error::no value for {$key}"
+              exit 1
+            fi
+            if [ "$key" != DESCRIPTION ]; then
+              value=$(jq -rn --arg v "$value" '$v | @json')
+            fi
+            config=${config//"{$key}"/"$value"}
+          done
+          if grep -o '{[A-Z_]*}' <<<"$config"; then
+            echo "::error::pkg/nfpm/nfpm.yaml.in has a placeholder no value fills"
+            exit 1
+          fi
+          printf '%s\n' "$config" > nfpm.yaml
           echo "--- rendered nfpm.yaml ---"
           cat nfpm.yaml
 
@@ -873,7 +884,7 @@ jobs:
           pattern: pikr-*
           merge-multiple: true
           path: dist
-      - uses: kryptic-sh/actions/github-release@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/github-release@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           files: dist/*
 
@@ -915,14 +926,14 @@ jobs:
         with:
           persist-credentials: false
       # No cache: the verify build is a one-off.
-      - uses: kryptic-sh/actions/rust-setup@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           # Empty, so the toolchain action does not add its own warnings
           # setting; the workflow-level `RUSTFLAGS` still applies, so
           # warnings still fail the publish build, as in the check jobs.
           build-warnings: ''
           cache: 'false'
-      - uses: kryptic-sh/actions/crates-publish@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/crates-publish@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
       # The action returns once the sparse index lists the version; this
@@ -960,12 +971,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: kryptic-sh/actions/alpine-apk@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      # For Cargo.toml, which the package's metadata comes from.
+      - uses: actions/checkout@v6
         with:
-          description: ${{ env.PKG_DESCRIPTION }}
-          url: ${{ env.PKG_URL }}
-          license: ${{ env.PKG_LICENSE }}
-          depends: ${{ env.APK_DEPENDS }}
+          persist-credentials: false
+      - uses: kryptic-sh/actions/alpine-apk@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
 
   # The AUR, Homebrew and Scoop jobs, by the shared aur-bin, brew-tap and
   # scoop-bucket actions. They read the release's .sha256 files and push over
@@ -995,21 +1005,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      # For the LICENSE and .gitignore the AUR repository keeps.
+      # For Cargo.toml, which the package's metadata comes from, and the
+      # .gitignore the AUR repository keeps.
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: kryptic-sh/actions/aur-bin@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/aur-bin@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           ssh-key: ${{ secrets.AUR_SSH_KEY }}
-          description: ${{ env.AUR_DESCRIPTION }}
-          url: ${{ env.PKG_URL }}
-          license: ${{ env.PKG_LICENSE }}
           # x86_64 only: the release ships no aarch64 Linux binary.
           arches: x86_64
-          depends: ${{ env.AUR_DEPENDS }}
-          optdepends: ${{ env.AUR_OPTDEPENDS }}
-          files: pkg/aur/LICENSE pkg/aur/.gitignore
+          files: pkg/aur/.gitignore
 
   # Needs BREW_SSH_KEY: an ed25519 private key whose public half is a deploy
   # key with write access on kryptic-sh/homebrew-tap.
@@ -1027,12 +1033,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: kryptic-sh/actions/brew-tap@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      # For Cargo.toml, which the formula's metadata comes from.
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: kryptic-sh/actions/brew-tap@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           ssh-key: ${{ secrets.BREW_SSH_KEY }}
-          description: ${{ env.PKG_DESCRIPTION }}
-          homepage: ${{ env.PKG_URL }}
-          license: ${{ env.PKG_LICENSE }}
 
   # Needs SCOOP_SSH_KEY: an ed25519 private key whose public half is a deploy
   # key with write access on kryptic-sh/scoop-bucket.
@@ -1053,12 +1060,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: kryptic-sh/actions/scoop-bucket@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      # For Cargo.toml, which the manifest's metadata comes from.
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: kryptic-sh/actions/scoop-bucket@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           ssh-key: ${{ secrets.SCOOP_SSH_KEY }}
-          description: ${{ env.PKG_DESCRIPTION }}
-          license: ${{ env.PKG_LICENSE }}
-          depends: ${{ env.SCOOP_DEPENDS }}
 
   # Rehearses the release on every push to main, and on a manual run from
   # main; a tag run and a pull request skip it. The changelog must hold the
@@ -1087,7 +1095,7 @@ jobs:
           persist-credentials: false
       # Same setting as publish-crates, so the rehearsal builds with the same
       # flags.
-      - uses: kryptic-sh/actions/rust-setup@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/rust-setup@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           build-warnings: ''
           cache: 'false'
@@ -1097,11 +1105,11 @@ jobs:
           crate=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="pikr") | .version')
           echo "tag=v$crate" >> "$GITHUB_OUTPUT"
           echo "version=$crate" >> "$GITHUB_OUTPUT"
-      - uses: kryptic-sh/actions/github-release@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/github-release@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           tag: ${{ steps.version.outputs.tag }}
           dry-run: 'true'
-      - uses: kryptic-sh/actions/crates-publish@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/crates-publish@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           dry-run: 'true'
       # A stand-in for the release's musl tarball: alpine-apk only installs
@@ -1120,7 +1128,7 @@ jobs:
           cp README.md LICENSE stub/
           tar -czf "pikr-$TAG-x86_64-unknown-linux-musl.tar.gz" -C stub .
       - if: ${{ !contains(steps.version.outputs.version, '-') }}
-        uses: kryptic-sh/actions/alpine-apk@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+        uses: kryptic-sh/actions/alpine-apk@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           dry-run: 'true'
           tarball:
@@ -1128,10 +1136,6 @@ jobs:
             }}-x86_64-unknown-linux-musl.tar.gz
           tag: ${{ steps.version.outputs.tag }}
           version: ${{ steps.version.outputs.version }}
-          description: ${{ env.PKG_DESCRIPTION }}
-          url: ${{ env.PKG_URL }}
-          license: ${{ env.PKG_LICENSE }}
-          depends: ${{ env.APK_DEPENDS }}
       # The package channels' dry runs read the .sha256 files of the release
       # of the current version, so they run once that release exists: the
       # bump commit's own run, before its tag, skips them. A prerelease has no
@@ -1161,33 +1165,22 @@ jobs:
               ;;
           esac
       - if: steps.released.outputs.exists == 'true'
-        uses: kryptic-sh/actions/aur-bin@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+        uses: kryptic-sh/actions/aur-bin@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           dry-run: 'true'
           tag: ${{ steps.version.outputs.tag }}
-          description: ${{ env.AUR_DESCRIPTION }}
-          url: ${{ env.PKG_URL }}
-          license: ${{ env.PKG_LICENSE }}
           arches: x86_64
-          depends: ${{ env.AUR_DEPENDS }}
-          optdepends: ${{ env.AUR_OPTDEPENDS }}
-          files: pkg/aur/LICENSE pkg/aur/.gitignore
+          files: pkg/aur/.gitignore
       - if: steps.released.outputs.exists == 'true'
-        uses: kryptic-sh/actions/brew-tap@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+        uses: kryptic-sh/actions/brew-tap@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           dry-run: 'true'
           tag: ${{ steps.version.outputs.tag }}
-          description: ${{ env.PKG_DESCRIPTION }}
-          homepage: ${{ env.PKG_URL }}
-          license: ${{ env.PKG_LICENSE }}
       - if: steps.released.outputs.exists == 'true'
-        uses: kryptic-sh/actions/scoop-bucket@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+        uses: kryptic-sh/actions/scoop-bucket@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           dry-run: 'true'
           tag: ${{ steps.version.outputs.tag }}
-          description: ${{ env.PKG_DESCRIPTION }}
-          license: ${{ env.PKG_LICENSE }}
-          depends: ${{ env.SCOOP_DEPENDS }}
 
   # The release's own verdict: every check and release job must succeed on a
   # tag. The jobs allowed to skip are alpine and the package-channel jobs,
@@ -1226,7 +1219,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: kryptic-sh/actions/ci-verdict@db415710c9b71ae6232411e1f7bdc665f568bb4c # v0.7.0
+      - uses: kryptic-sh/actions/ci-verdict@2444ef9723f0130f769495ee9ab1d23aaffb07e0 # v0.8.0
         with:
           needs: ${{ toJSON(needs) }}
           allow-skipped: alpine aur-bin brew-tap scoop-bucket

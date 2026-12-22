@@ -1,4 +1,4 @@
-//! pikr — vim-modal picker / launcher.
+//! pikr — vim-modal picker and launcher, a rofi replacement with hjkl keys.
 
 // On Windows release builds, link as a windowed-subsystem app so launching
 // pikr (e.g. via Scoop shim, Start Menu, or Win+R) doesn't flash a cmd /

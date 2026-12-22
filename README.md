@@ -1,6 +1,6 @@
 # pikr
 
-Vim-modal picker / launcher. Rofi replacement with hjkl keys.
+Vim-modal picker and launcher, a rofi replacement with hjkl keys.
 
 [![CI](https://github.com/kryptic-sh/pikr/actions/workflows/ci.yml/badge.svg)](https://github.com/kryptic-sh/pikr/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/kryptic-sh/pikr)](https://github.com/kryptic-sh/pikr/releases)
