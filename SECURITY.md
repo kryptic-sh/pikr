@@ -2,12 +2,8 @@
 
 ## Supported versions
 
-pikr is pre-1.0. Only the latest 0.1.x patch release receives security fixes.
-Older 0.x minors are best-effort once 0.2.0 ships.
-
-| Version | Supported |
-| ------- | --------- |
-| 0.1.x   | yes       |
+pikr is pre-1.0. Only the latest release receives security fixes; older releases
+do not.
 
 ## Reporting a vulnerability
 
@@ -38,7 +34,12 @@ spawns processes on behalf of the user. Key design constraints:
 - **Config is pure data** (TOML); no executable hooks, no plugin loading in
   v0.1. Plugin sandboxing will be designed before any plugin host lands (tracked
   under followup issues).
-- **No network I/O** in the core binary.
+- **Network access goes through `curl`** — pikr opens no connection itself; calc
+  mode runs the system's `curl` to fetch exchange rates from the European
+  Central Bank and CoinGecko, and caches them. It fetches in the background each
+  time calc mode opens (`--show calc` or `:calc`), whatever is typed, but only
+  rates whose cache is missing or stale (ECB after 12 hours, CoinGecko after 15
+  minutes), and no setting turns this off.
 
 ## Dependencies
 

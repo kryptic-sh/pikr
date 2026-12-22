@@ -1,5 +1,7 @@
 //! pikr's modules as a library, so tests and the `fuzz/` targets can reach
 //! its parsers. The binary remains `main.rs`, which drives these modules.
+//!
+//! This is not a public API: it may change in any release.
 
 #![deny(unsafe_code)]
 
