@@ -8,8 +8,17 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `pikr --completions <SHELL>` prints a completion script (bash, zsh, fish,
+  powershell or elvish) and `pikr --man` the man page. Both need no display and
+  read neither config nor stdin.
+
 ### Changed
 
+- The `.deb`, `.rpm`, AUR, Alpine and Homebrew packages install the man page and
+  the bash, zsh and fish completions, and the Scoop package says how to enable
+  the PowerShell ones.
 - CI and releases run on the shared actions of kryptic-sh/actions. A tag now
   fails before anything is public when it does not match the workspace version
   or the changelog has no section for it, and the GitHub release's notes are

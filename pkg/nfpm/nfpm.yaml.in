@@ -43,6 +43,30 @@ contents:
     dst: /usr/share/doc/pikr/README.md
     file_info:
       mode: 0644
+  # Generated from the binary by the nfpm job in ci.yml. zsh looks for a
+  # package's completions in a different directory on each family.
+  - src: ./pkgext/completions/pikr.bash
+    dst: /usr/share/bash-completion/completions/pikr
+    file_info:
+      mode: 0644
+  - src: ./pkgext/completions/pikr.zsh
+    dst: /usr/share/zsh/vendor-completions/_pikr
+    packager: deb
+    file_info:
+      mode: 0644
+  - src: ./pkgext/completions/pikr.zsh
+    dst: /usr/share/zsh/site-functions/_pikr
+    packager: rpm
+    file_info:
+      mode: 0644
+  - src: ./pkgext/completions/pikr.fish
+    dst: /usr/share/fish/vendor_completions.d/pikr.fish
+    file_info:
+      mode: 0644
+  - src: ./pkgext/man/pikr.1.gz
+    dst: /usr/share/man/man1/pikr.1.gz
+    file_info:
+      mode: 0644
 
 # Format-specific runtime dependencies. pikr loads every one of these with
 # dlopen (through its crcbl crates), so the binary's ELF names none of them and

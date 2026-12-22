@@ -74,6 +74,13 @@ pikr --show run           # run command
 echo -e "a\nb\nc" | pikr --dmenu
 ```
 
+`pikr --completions <SHELL>` prints a completion script (bash, zsh, fish,
+powershell or elvish) and `pikr --man` the man page. The `.deb`, `.rpm`, AUR,
+Alpine and Homebrew packages install the man page and the bash, zsh and fish
+completions; with Scoop, enable PowerShell completions by adding
+`pikr --completions powershell | Out-String | Invoke-Expression` to your
+`$PROFILE`.
+
 pikr registers no global hotkey of its own; bind one to a command like the ones
 above:
 

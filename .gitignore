@@ -1,3 +1,5 @@
 /target
+# Completions and man page CI generates for the .deb and .rpm.
+/pkgext
 *.lock
 !Cargo.lock

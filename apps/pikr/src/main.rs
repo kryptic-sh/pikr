@@ -33,5 +33,17 @@ fn main() -> Result<()> {
         .init();
 
     let cli = cli::Cli::parse().validate().unwrap_or_else(|e| e.exit());
+
+    // Answered before `app::run`, so they need no config, stdin or display:
+    // packagers run them while building.
+    if let Some(shell) = cli.completions {
+        cli::write_completions(shell, &mut std::io::stdout().lock())?;
+        return Ok(());
+    }
+    if cli.man {
+        cli::write_man(&mut std::io::stdout().lock())?;
+        return Ok(());
+    }
+
     app::run(cli, startup_started)
 }

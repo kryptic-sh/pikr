@@ -2,6 +2,8 @@
 
 use clap::error::ErrorKind;
 use clap::{ArgAction, CommandFactory, Parser, ValueEnum};
+use clap_complete::Shell;
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 pub use crate::picker::keyspec::KbCustom;
@@ -100,6 +102,28 @@ pub struct Cli {
     /// Without it pikr reads all of stdin before opening.
     #[arg(long = "loading", value_name = "TEXT")]
     pub loading: Option<String>,
+
+    /// Print the completion script for SHELL and exit.
+    #[arg(long, value_enum, value_name = "SHELL", exclusive = true)]
+    pub completions: Option<Shell>,
+
+    /// Print the roff man page and exit.
+    #[arg(long, exclusive = true)]
+    pub man: bool,
+}
+
+/// Write the completion script for `shell` to `out`.
+pub fn write_completions(shell: Shell, out: &mut impl Write) -> io::Result<()> {
+    // `generate` panics on a failed write, such as a closed pipe, so it
+    // writes into a buffer.
+    let mut script = Vec::new();
+    clap_complete::generate(shell, &mut Cli::command(), "pikr", &mut script);
+    out.write_all(&script)
+}
+
+/// Write the roff man page `pikr.1` to `out`.
+pub fn write_man(out: &mut impl Write) -> io::Result<()> {
+    clap_mangen::Man::new(Cli::command()).render(out)
 }
 
 impl Cli {
@@ -455,6 +479,23 @@ mod tests {
                 .contains("`Ctrl+?` and `Ctrl+Shift+?` match the same key press"),
             "{err}"
         );
+    }
+
+    // ── --completions / --man ─────────────────────────────────────────────
+
+    #[test]
+    fn completions_and_man_refuse_other_arguments() {
+        for args in [
+            &["--completions", "bash", "--man"][..],
+            &["--completions", "bash", "--dmenu"],
+            &["--completions", "zsh", "--width", "80"],
+            &["--man", "--show", "run"],
+            &["--man", "--filter", "x"],
+        ] {
+            let err = try_parse(args).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::ArgumentConflict, "{args:?}");
+            assert_eq!(err.exit_code(), 2);
+        }
     }
 
     // ── Combined flags ────────────────────────────────────────────────────

@@ -16,10 +16,15 @@ categories = ["command-line-utilities", "gui"]
 exclude = ["tests/"]
 
 # Package channel values Cargo has no field for, read by the kryptic-sh/actions
-# packaging actions (alpine-apk, aur-bin, scoop-bucket). The Linux ones are the
-# libraries the binary loads with dlopen, which the packagers' tracing cannot
-# see; the .deb and .rpm list theirs in pkg/nfpm/nfpm.yaml.in. The Alpine
-# package lists no X11 libraries: see the backlog.
+# packaging actions (alpine-apk, aur-bin, brew-tap, scoop-bucket). The `depends`
+# of the Linux ones are the libraries the binary loads with dlopen, which the
+# packagers' tracing cannot see; the .deb and .rpm list theirs in
+# pkg/nfpm/nfpm.yaml.in. The Alpine package lists no X11 libraries: see the
+# backlog.
+[package.metadata.kryptic]
+completions = true # `pikr --completions bash|zsh|fish`
+man = true # `pikr --man`
+
 [package.metadata.kryptic.aur]
 depends = ["libxkbcommon", "wayland", "vulkan-icd-loader", "fontconfig"]
 optdepends = [
@@ -36,6 +41,7 @@ depends = ["libxkbcommon", "wayland-libs-client", "vulkan-loader", "fontconfig"]
 # bucket.
 [package.metadata.kryptic.scoop]
 depends = ["nerd-fonts/Hack-NF"]
+notes = "Enable PowerShell completions: add 'pikr --completions powershell | Out-String | Invoke-Expression' to your $PROFILE."
 
 [[bin]]
 name = "pikr"
@@ -44,6 +50,8 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+clap_complete.workspace = true
+clap_mangen.workspace = true
 dirs.workspace = true
 emojis.workspace = true
 crcbl-app.workspace = true

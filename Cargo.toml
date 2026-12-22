@@ -31,6 +31,8 @@ crcbl-ui = { version = "0.22.0", features = ["system-fonts"] }
 # crcbl-ui and crcbl-frame take glam vectors and do not re-export glam.
 glam = "0.34"
 clap = { version = "4", features = ["derive"] }
+clap_complete = "4.6.12"
+clap_mangen = "0.3.4"
 dirs = "7"
 emojis = "0.9"
 freedesktop-desktop-entry = "0.8"

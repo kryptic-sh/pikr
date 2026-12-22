@@ -27,15 +27,59 @@ fn prints_help() {
     assert!(stdout.contains("--dmenu"));
 }
 
-/// With no display server at all (neither `WAYLAND_DISPLAY` nor `DISPLAY`,
-/// and an empty `XDG_RUNTIME_DIR`, since libwayland falls back to the
-/// `wayland-0` socket there), pikr must exit non-zero and say it could not
-/// open the window system, rather than panic or hang. Without the empty
-/// runtime dir a desktop session (WSLg, a developer's own compositor) is
-/// found anyway and a real picker opens. The full live-render path is exercised by the
-/// e2e harness (`tests/e2e/`), which runs pikr inside a `sway --headless`
-/// fixture so dev machines don't see a stray window pop on every `cargo test`
-/// invocation.
+/// pikr with no display server to reach: neither `WAYLAND_DISPLAY` nor
+/// `DISPLAY`, and `runtime_dir`, which must be empty, as `XDG_RUNTIME_DIR`,
+/// since libwayland falls back to the `wayland-0` socket there.
+fn without_display(runtime_dir: &std::path::Path) -> Command {
+    let mut command = Command::new(bin());
+    command
+        .env_remove("WAYLAND_DISPLAY")
+        .env_remove("WAYLAND_SOCKET")
+        .env_remove("DISPLAY")
+        .env("XDG_RUNTIME_DIR", runtime_dir)
+        .stdin(std::process::Stdio::null());
+    command
+}
+
+/// The stdout of a run that must succeed with no display server.
+fn printed_without_display(args: &[&str]) -> String {
+    let runtime_dir = tempfile::tempdir().expect("tempdir");
+    let out = without_display(runtime_dir.path())
+        .args(args)
+        .output()
+        .expect("spawn pikr");
+    assert!(
+        out.status.success(),
+        "{args:?}: {}; stderr: {}",
+        out.status,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[test]
+fn completions_prints_a_script_for_every_shell() {
+    for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
+        let script = printed_without_display(&["--completions", shell]);
+        assert!(script.contains("pikr"), "{shell}: {script:?}");
+        assert!(script.contains("dmenu"), "{shell}: {script:?}");
+    }
+}
+
+#[test]
+fn man_prints_the_roff_page() {
+    let page = printed_without_display(&["--man"]);
+    assert!(page.starts_with(".ie "), "got: {page:?}");
+    assert!(page.contains("\n.TH pikr 1 "), "got: {page:?}");
+}
+
+/// With no display server at all (see [`without_display`]), pikr must exit
+/// non-zero and say it could not open the window system, rather than panic or
+/// hang. Without the empty runtime dir a desktop session (WSLg, a developer's
+/// own compositor) is found anyway and a real picker opens. The full
+/// live-render path is exercised by the e2e harness (`tests/e2e/`), which runs
+/// pikr inside a `sway --headless` fixture so dev machines don't see a stray
+/// window pop on every `cargo test` invocation.
 ///
 /// Linux and FreeBSD only: Windows and macOS always have a window system, so
 /// there the test would launch a live picker.
@@ -43,13 +87,8 @@ fn prints_help() {
 #[test]
 fn no_display_server_exits_with_error() {
     let runtime_dir = tempfile::tempdir().expect("tempdir");
-    let out = Command::new(bin())
+    let out = without_display(runtime_dir.path())
         .args(["--show", "drun"])
-        .env_remove("WAYLAND_DISPLAY")
-        .env_remove("WAYLAND_SOCKET")
-        .env_remove("DISPLAY")
-        .env("XDG_RUNTIME_DIR", runtime_dir.path())
-        .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
         .output()
