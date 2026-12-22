@@ -41,3 +41,9 @@
   `mlugg/setup-zig`, which still declared `node20` when last checked; GitHub's
   June 2026 default flip has passed, so check whether the variable is still
   needed and drop it if not.
+- **The e2e suite leaks a `sleep infinity` per sway session.** `write_config` in
+  `apps/pikr/tests/e2e/support/sway.rs` puts `exec sleep infinity` in the sway
+  config. sway detaches what it `exec`s, and `Drop for Sway` signals only sway
+  itself, so the sleep outlives the test (confirmed with sway 1.12: it stayed,
+  reparented to PID 1, after sway exited on `SIGTERM`). Drop the line, or if the
+  session needs it, stop what sway started as well.
