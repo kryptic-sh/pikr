@@ -19,8 +19,8 @@ exclude = ["tests/"]
 # packaging actions (alpine-apk, aur-bin, brew-tap, scoop-bucket). The `depends`
 # of the Linux ones are the libraries the binary loads with dlopen, which the
 # packagers' tracing cannot see; the .deb and .rpm list theirs in
-# pkg/nfpm/nfpm.yaml.in. The Alpine package lists no X11 libraries: see the
-# backlog.
+# pkg/nfpm/nfpm.yaml.in. The Alpine package lists no X11 libraries: see
+# docs/backlog/alpine-x11-libraries.md.
 [package.metadata.kryptic]
 completions = true # `pikr --completions bash|zsh|fish`
 man = true # `pikr --man`

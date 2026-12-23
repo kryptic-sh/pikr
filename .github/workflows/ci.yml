@@ -8,8 +8,7 @@ name: CI
 # tag publishes it: the GitHub release with its notes and every archive and
 # package, then crates.io and the Alpine package, then the AUR, Homebrew and
 # Scoop. The checks and the release steps that have one are the shared actions
-# of kryptic-sh/actions, pinned by commit with the release's tag in a comment;
-# see docs/plan/04-ci-and-release.md.
+# of kryptic-sh/actions, pinned by commit with the release's tag in a comment.
 
 on:
   pull_request:
@@ -871,13 +870,22 @@ jobs:
   # alpine job). A prerelease tag marks the release a prerelease. The crates,
   # the Alpine package and the package channels come after it, as they need
   # the release to exist. These jobs run on a v* ref only: a
-  # workflow_dispatch from a branch publishes nothing. A job of a tag's run
-  # that failed is re-run from the Actions page ("Re-run failed jobs"), within
-  # GitHub's re-run window. A new dispatch from the tag rebuilds everything,
-  # and this job then fails on the assets already on the release, which it
-  # does not overwrite and so publishes nothing. The same failure ends a
-  # re-run after a partial upload; finishing that release needs
-  # `overwrite: 'true'` on this step for one run, as release.sh's error says.
+  # workflow_dispatch from a branch publishes nothing.
+  #
+  # A job of a tag's run that failed is re-run from the Actions page ("Re-run
+  # failed jobs"), within GitHub's re-run window. A new dispatch from the tag
+  # rebuilds everything: with no release yet, as when a build failed first, it
+  # publishes; once the release has assets, this job fails on them and nothing
+  # that needs it runs. `overwrite` stays off, as it would replace published
+  # archives with rebuilt, different ones.
+  #
+  # A re-run after a partial upload fails the same way. It and a dispatch use
+  # the tag's own copy of this file, and a tag is never moved, so the
+  # `overwrite: true` that release.sh's error suggests cannot be added. Delete
+  # what the upload left instead (a leftover draft with `gh release delete
+  # <tag>`, keeping the tag; a published release's assets with
+  # `gh release delete-asset <tag> <name>`), then re-run the failed jobs. This
+  # is read from the workflow and release.sh, not tried.
   github-release:
     name: GitHub release
     needs:
@@ -979,7 +987,7 @@ jobs:
   # The Alpine package, built by the shared alpine-apk action from the
   # release's musl tarball and uploaded to the same release. A package
   # version cannot hold a hyphen, so prerelease tags skip it. It lists no
-  # X11 libraries: see the backlog.
+  # X11 libraries: see docs/backlog/alpine-x11-libraries.md.
   alpine:
     name: Build .apk for Alpine (x86_64)
     needs: [github-release]

@@ -19,7 +19,7 @@ files looked at for a second responsibility.
 
 | File                          | Lines     | Verdict                                                                                        |
 | ----------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| `.github/workflows/ci.yml`    | 1,241     | leave: one job graph (`ci-result`, `tag-release-status`); see decision 4                       |
+| `.github/workflows/ci.yml`    | 1,249     | leave: one job graph (`ci-result`, `tag-release-status`); see decision 4                       |
 | `ui/run.rs`                   | 977 / 178 | `ui/run/{mod,open,fonts,events,frame}.rs`                                                      |
 | `modes/ssh.rs`                | 819 / 695 | `modes/ssh/{mod,glob,known_hosts,terminal}.rs`; the config and `Include` walk stays in `mod`   |
 | `modes/drun.rs`               | 611 / 807 | `modes/drun/{mod,unix_impl,exec_line,entry_cache}.rs`                                          |
@@ -173,18 +173,26 @@ compares them with the old function; the named tests pass unchanged.
 
 ### First
 
-1. **Keep the e2e harness off the desktop** (the backlog entry about
-   `Pikr::spawn_with_env`). One function sets the environment of all three
-   spawns: pikr, `Wtype::send` and `hold_keyboard`. It names the sway session
-   and removes `DISPLAY`, `WAYLAND_SOCKET` (libwayland prefers it to
-   `WAYLAND_DISPLAY`) and `DBUS_SESSION_BUS_ADDRESS`. pikr also gets
+1. **Keep the e2e harness off the desktop.** If the test sway dies,
+   `crcbl_shell::open` falls back from Wayland to X11, which today is the live
+   display (found by reading, not reproduced). One function sets the environment
+   of all three spawns: pikr, `Wtype::send` and `hold_keyboard`. It names the
+   sway session and removes `DISPLAY`, `WAYLAND_SOCKET` (libwayland prefers it
+   to `WAYLAND_DISPLAY`) and `DBUS_SESSION_BUS_ADDRESS`. pikr also gets
    `CRCBL_SHELL=wayland` and a scratch `XDG_CACHE_HOME`. In `smoke.rs`,
    `no_display_server_exits_with_error` gets scratch `XDG_STATE_HOME`,
    `XDG_CACHE_HOME` and `XDG_CONFIG_HOME`. Update AGENTS.md "sets neither".
    Proof: a test reads each built `Command` and requires all three variables
    removed, and on pikr's also `CRCBL_SHELL=wayland` and the scratch
    `XDG_CACHE_HOME`, seen to fail without the change. Callers' `env` overrides
-   still work. Delete the backlog entry.
+   still work.
+
+   In a commit of its own, stop the `sleep infinity` that outlives each sway
+   session: `write_config` in `e2e/support/sway.rs` puts `exec sleep infinity`
+   in the sway config, sway detaches what it `exec`s, and `Drop for Sway`
+   signals only sway (confirmed with sway 1.12: the sleep stayed, reparented to
+   PID 1, after sway exited on `SIGTERM`). Drop the line, or if the session
+   needs it, stop what sway started as well.
 
 ### Moves
 
@@ -340,16 +348,12 @@ dispatch `ci.yml` on the branch, before a slice that touches them lands.
 
 ## Order against other plans and branches
 
-- [04 CI and release](04-ci-and-release.md) waits for a tag. It touches no code
-  here. Its `ci.yml` comment naming `picker::icons::tests` stays true:
-  `icons.rs` is not split.
 - The open Dependabot branch (`actions/checkout` 7) edits `ci.yml` and
   `cron.yml` only. No slice depends on it.
-- The backlog's `:` mode switch bugs sit in `AppState::switch_mode` and
-  `app::run`. Fix them before slices 7 and 11, so the fix is not moved twice. A
-  single mode constructor belongs to that fix, not to this plan.
-- The backlog's `sleep infinity` leak is in `e2e/support/sway.rs`. It can go
-  with slice 1.
+- The [`:` mode switch bugs](../backlog/mode-switch-bugs.md) sit in
+  `AppState::switch_mode` and `app::run`. Fix them before slices 7 and 11, so
+  the fix is not moved twice. A single mode constructor belongs to that fix, not
+  to this plan.
 
 ## Left alone
 
