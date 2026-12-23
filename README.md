@@ -253,7 +253,8 @@ layer, UI tree and image decoders.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) (if exists) or open an issue / PR.
+See the org-wide
+[CONTRIBUTING guide](https://github.com/kryptic-sh/.github/blob/main/.github/CONTRIBUTING.md).
 
 ## License
 
