@@ -45,32 +45,28 @@
   neither clears `DISPLAY` nor sets `XDG_CACHE_HOME`. If the test sway dies,
   `crcbl_shell::open` falls back from Wayland to X11. The harness should set
   `CRCBL_SHELL=wayland`, which stops that fallback, and a scratch
-  `XDG_CACHE_HOME` itself. Found by reading, not reproduced.
-
-## Write a refactor plan: file sizes, seams and names (asked by the owner, 2026-12-23)
-
-`AGENTS.md` now carries the org-wide rules on file size, seams, splitting and
-naming. Write the plan that brings this repo in line with them, as
-`docs/plan/NN-file-splits.md`, listed in `docs/plan/00-index.md`. No split
-starts before the plan is reviewed.
-
-No file is past the limits (1,500 production or 3,000 test lines) at `5a07874`,
-so the plan may turn out to be a short list, or to find nothing to do. The
-largest are `apps/pikr/src/ui/run.rs` (977), `apps/pikr/src/modes/ssh.rs` (819),
-`apps/pikr/src/modes/drun.rs` (611) production lines.
-`apps/pikr/src/ui/run/headless.rs` is a `#[cfg(test)]` module, so its lines
-count as tests.
-
-The plan needs:
-
-- **Seams.** Read each file whole and list its responsibilities; name each new
-  module for what it owns. The line counts say where to look, not where to cut.
-- **Long functions** that need cutting at their steps, whatever their file's
-  size (not measured yet).
-- **Names** that break the naming rules, listed from a read of the config keys,
-  environment variables, CLI flags, constants, tests and modules (not fully
-  checked yet). Existing names that break the rules are renamed too, each in a
-  commit of its own. `WTYPE_BIN` and `TIMEOUT_BIN` in
-  `scripts/test-startup-readiness.sh` lack the `PIKR_` prefix.
-- **Order:** one slice per file, set against the other open plans and branches
-  that touch the same files.
+  `XDG_CACHE_HOME` itself. `Wtype::send` and `hold_keyboard` also pass on
+  `WAYLAND_SOCKET`, pikr inherits `DBUS_SESSION_BUS_ADDRESS`, and
+  `no_display_server_exits_with_error` in `smoke.rs` runs with the real
+  `XDG_STATE_HOME`. Found by reading, not reproduced.
+- **`:calc` entered from another mode has no rates or locale separators.**
+  `AppState::switch_mode` never calls `reload_calc_sources`, and drops the calc
+  mode before taking its `redraws`, so money does not convert. `app::run` reads
+  `calc::separators` only when pikr starts in calc, so `[calc]` and the locale
+  are ignored too. `separators` must run before any thread starts, so the fix
+  has to read it at startup. Found by reading, not reproduced.
+- **`:drun`, `:run` and `:ssh` empty the list on Windows.**
+  `AppState::switch_mode` maps them to no mode off unix, while `app::run` builds
+  all three on every OS. Found by reading, not reproduced.
+- **`:dmenu` empties a dmenu list.** `switch_mode` collects `Dmenu` again, which
+  reads stdin that is already at its end. After leaving a `--loading` list it
+  would also wait on the reader thread's lock until the producer closes. Found
+  by reading, not reproduced.
+- **Two pikrs can publish a torn rates cache.** `write_atomically` in
+  `modes::calc::rates` uses one fixed `.partial` name, so one process can rename
+  the file while another is still writing it. The reader then finds no rates and
+  fetches again. Found by reading, not reproduced.
+- **`scripts/test-startup-readiness.sh` asks to be run in the live session.**
+  Its usage text says to run it inside the graphical session being measured, and
+  it types with `wtype`. AGENTS.md "GUI" forbids GUI checks on the live desktop.
+  Either the script starts its own headless compositor or its text changes.

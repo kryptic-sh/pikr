@@ -22,3 +22,12 @@ commit with the release's tag in a comment.
 | Phase                                     | Status      |
 | ----------------------------------------- | ----------- |
 | [04 CI and release](04-ci-and-release.md) | in progress |
+
+## Refactor
+
+The code against the organisation's rules on file size, seams, naming and Rust
+idiom (asked 2026-12-23).
+
+| Phase                                            | Status  |
+| ------------------------------------------------ | ------- |
+| [05 File seams, names and idiom](05-refactor.md) | planned |
