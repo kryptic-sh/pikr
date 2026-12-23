@@ -11,15 +11,6 @@
   `xcb-util-cursor`, and the AUR package optdepends the same three. Either
   accept that the apk ships without the X11 fallback libraries or list them.
   Needs the owner's call.
-- **The first release through the shared actions is unverified.** `ci.yml`'s
-  checks, `github-release`, `publish-crates` and the Alpine, AUR, Homebrew and
-  Scoop jobs now call kryptic-sh/actions; none has published a release yet. The
-  dry runs of the `rehearse-release` job run on main, and the three package
-  channels' only once the current version's release exists. Check the next tag's
-  run job by job, and that the Alpine package, the AUR `.SRCINFO` and the
-  formula and manifest match what the old templates produced, apart from the
-  completions and man page the Alpine, AUR and Homebrew packages now install and
-  the Scoop manifest's note.
 - **Publish secrets move to the `release` environment.** `CARGO_REGISTRY_TOKEN`,
   `AUR_SSH_KEY`, `BREW_SSH_KEY` and `SCOOP_SSH_KEY` are org secrets today, and
   the jobs that read them already run in the `release` environment. The owner
