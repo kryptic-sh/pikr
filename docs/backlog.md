@@ -40,3 +40,37 @@
   itself, so the sleep outlives the test (confirmed with sway 1.12: it stayed,
   reparented to PID 1, after sway exited on `SIGTERM`). Drop the line, or if the
   session needs it, stop what sway started as well.
+- **The e2e harness can open pikr on the live display.** `Pikr::spawn_with_env`
+  in `apps/pikr/tests/e2e/support/pikr.rs`, which `startup_gate` uses too,
+  neither clears `DISPLAY` nor sets `XDG_CACHE_HOME`. If the test sway dies,
+  `crcbl_shell::open` falls back from Wayland to X11. The harness should set
+  `CRCBL_SHELL=wayland`, which stops that fallback, and a scratch
+  `XDG_CACHE_HOME` itself. Found by reading, not reproduced.
+
+## Write a refactor plan: file sizes, seams and names (asked by the owner, 2026-12-23)
+
+`AGENTS.md` now carries the org-wide rules on file size, seams, splitting and
+naming. Write the plan that brings this repo in line with them, as
+`docs/plan/NN-file-splits.md`, listed in `docs/plan/00-index.md`. No split
+starts before the plan is reviewed.
+
+No file is past the limits (1,500 production or 3,000 test lines) at `5a07874`,
+so the plan may turn out to be a short list, or to find nothing to do. The
+largest are `apps/pikr/src/ui/run.rs` (977), `apps/pikr/src/modes/ssh.rs` (819),
+`apps/pikr/src/modes/drun.rs` (611) production lines.
+`apps/pikr/src/ui/run/headless.rs` is a `#[cfg(test)]` module, so its lines
+count as tests.
+
+The plan needs:
+
+- **Seams.** Read each file whole and list its responsibilities; name each new
+  module for what it owns. The line counts say where to look, not where to cut.
+- **Long functions** that need cutting at their steps, whatever their file's
+  size (not measured yet).
+- **Names** that break the naming rules, listed from a read of the config keys,
+  environment variables, CLI flags, constants, tests and modules (not fully
+  checked yet). Existing names that break the rules are renamed too, each in a
+  commit of its own. `WTYPE_BIN` and `TIMEOUT_BIN` in
+  `scripts/test-startup-readiness.sh` lack the `PIKR_` prefix.
+- **Order:** one slice per file, set against the other open plans and branches
+  that touch the same files.
