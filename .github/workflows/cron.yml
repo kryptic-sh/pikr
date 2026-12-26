@@ -52,10 +52,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@nightly
-        with:
-          # The action installs the minimal profile; `cargo +nightly fmt` needs
-          # rustfmt on the nightly toolchain.
-          components: rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: 'fuzz -> target'
@@ -67,7 +63,8 @@ jobs:
       # The fuzz crate is outside the workspace, so the rustfmt check in
       # ci.yml's `linux` job never sees it.
       - name: Check formatting
-        run: cargo +nightly fmt --manifest-path fuzz/Cargo.toml -- --check
+        working-directory: fuzz
+        run: cargo fmtv --check
       # The triple is pinned on purpose: install-action installs the musl build
       # of cargo-fuzz, whose default target is therefore musl, and ASan cannot
       # link against a statically linked libc. The runner is glibc.

@@ -326,7 +326,7 @@ compares them with the old function; the named tests pass unchanged.
 
 ## Checks
 
-Per slice, the commands in AGENTS.md "This project": `cargo fmt --check`,
+Per slice, the commands in AGENTS.md "This project": `cargo fmtv --check`,
 clippy, the build, the tests, the doc tests, and prettier for docs.
 
 The workspace tests include the sway e2e suite and the startup gate. Run them

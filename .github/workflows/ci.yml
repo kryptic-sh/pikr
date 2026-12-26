@@ -112,11 +112,12 @@ jobs:
           sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
           fonts-ipafont-gothic
       - id: checks
-        uses: kryptic-sh/actions/rust-checks@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
+        uses: kryptic-sh/actions/rust-checks@b4fe760810d1fc982e8ca6da192e37d725064587 # v0.11.0
         with:
           extra-clippy-args: --all-features
           nextest-args: --no-fail-fast
           fmt: 'true'
+          fmt-alias: fmtv
           machete: 'true'
           deny: ${{ needs.changes.outputs.deps != 'false' }}
           audit: ${{ needs.changes.outputs.deps != 'false' }}
@@ -182,7 +183,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - id: checks
-        uses: kryptic-sh/actions/rust-checks@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
+        uses: kryptic-sh/actions/rust-checks@b4fe760810d1fc982e8ca6da192e37d725064587 # v0.11.0
         with:
           extra-clippy-args: --all-features
           nextest-args: --no-fail-fast
@@ -245,7 +246,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - id: checks
-        uses: kryptic-sh/actions/rust-checks@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
+        uses: kryptic-sh/actions/rust-checks@b4fe760810d1fc982e8ca6da192e37d725064587 # v0.11.0
         with:
           extra-clippy-args: --all-features
           nextest-args: --no-fail-fast
@@ -292,10 +293,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@nightly
-        with:
-          # The action installs the minimal profile; `cargo +nightly fmt` needs
-          # rustfmt on the nightly toolchain.
-          components: rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: 'fuzz -> target'
@@ -307,7 +304,8 @@ jobs:
       # The fuzz crate is outside the workspace, so the `linux` job's rustfmt
       # never sees it.
       - name: Check formatting
-        run: cargo +nightly fmt --manifest-path fuzz/Cargo.toml -- --check
+        working-directory: fuzz
+        run: cargo fmtv --check
       # The triple is pinned on purpose: install-action installs the musl build
       # of cargo-fuzz, whose default target is therefore musl, and ASan cannot
       # link against a statically linked libc. The runner is glibc.

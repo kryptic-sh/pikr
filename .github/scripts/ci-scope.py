@@ -80,6 +80,8 @@ NOTHING = [
     "docs/*",
     "*.md",
     "LICENSE",
+    # Read by `git blame`, not by any job.
+    ".git-blame-ignore-revs",
     # Release packaging: read only by the build and publish jobs, which do
     # not run on pull requests.
     "pkg/*",
@@ -195,7 +197,12 @@ class Rules(unittest.TestCase):
 
     def test_packaging_runs_nothing(self):
         self.assertEqual(
-            self.run_for("pkg/nfpm/nfpm.yaml.in", "pkg/aur/.gitignore", "LICENSE"),
+            self.run_for(
+                "pkg/nfpm/nfpm.yaml.in",
+                "pkg/aur/.gitignore",
+                "LICENSE",
+                ".git-blame-ignore-revs",
+            ),
             set(),
         )
 

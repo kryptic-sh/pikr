@@ -10,7 +10,7 @@ organisation rules at the end apply too. Open work is in
 CI's Linux checks, with `RUSTFLAGS='-D warnings'` (`.github/workflows/ci.yml`):
 
 ```sh
-cargo fmt --all -- --check
+cargo fmtv --check
 cargo clippy --workspace --all-targets --locked --all-features -- -D warnings
 cargo build --workspace --locked
 cargo nextest run --workspace --locked --no-fail-fast
@@ -30,7 +30,7 @@ the live X11 display.
 
 - CI also smoke-runs the release binary, lints FreeBSD and fuzzes `fuzz/`, its
   own workspace: seed with `sh fuzz/seed-corpus.sh`, format with
-  `cargo +nightly fmt --manifest-path fuzz/Cargo.toml`.
+  `(cd fuzz && cargo fmtv)`.
 - `apps/pikr/src`: `modes/`, `picker/` (state, matching, history), `ui/`.
   `default-members` is `apps/pikr`: without `--workspace`, cargo skips `xtask`.
 - Windows and macOS `cfg` arms compile only in CI; FreeBSD's are only linted.
@@ -218,6 +218,14 @@ Rust code is always idiomatic.
 
 - Write code that rustfmt and clippy leave alone, and follow the Rust API
   Guidelines. Use the newest stable edition the MSRV allows.
+- Imports have one item per line, through the alias
+  `fmtv = "fmt --all -- --config imports_layout=Vertical"` in
+  `.cargo/config.toml`: format with `cargo fmtv`, check with
+  `cargo fmtv --check`, and never run a plain `cargo fmt`, which undoes it.
+  Stable ignores the option in `rustfmt.toml`, so pass the same `--config` to a
+  bare `rustfmt`. For a separate workspace, run the alias inside it. An existing
+  repository keeps plain `cargo fmt` until a commit of its own adds the alias,
+  reformats and switches CI.
 - The shared clippy lints go in `[workspace.lints.clippy]`, with
   `lints.workspace = true` in each member (`[lints.clippy]` for a single crate),
   beside any the repository adds: `deny` for `or_fun_call` and
