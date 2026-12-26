@@ -63,7 +63,7 @@ jobs:
       run: ${{ steps.scope.outputs.run }}
       deps: ${{ steps.scope.outputs.deps }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           # The merge commit and its first parent, the base it merges into.
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
@@ -104,7 +104,7 @@ jobs:
     env:
       CARGO_BUILD_WARNINGS: warn
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       # A sans-serif face for `picker::icons::tests::svg_text_is_drawn` and a
       # CJK face for the lazy-fallback-font test, installed rather than left
       # to the runner image; Windows and macOS ship both.
@@ -181,7 +181,7 @@ jobs:
     env:
       CARGO_BUILD_WARNINGS: warn
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - id: checks
         uses: kryptic-sh/actions/rust-checks@b4fe760810d1fc982e8ca6da192e37d725064587 # v0.11.0
         with:
@@ -244,7 +244,7 @@ jobs:
     env:
       CARGO_BUILD_WARNINGS: warn
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - id: checks
         uses: kryptic-sh/actions/rust-checks@b4fe760810d1fc982e8ca6da192e37d725064587 # v0.11.0
         with:
@@ -261,7 +261,7 @@ jobs:
     if: fromJSON(needs.changes.outputs.run)['prettier']
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       # Pinned exactly: prettier's output moves between releases, and an
       # unpinned one would fail a commit that changed nothing. Tracked files
       # only, so a local `target/` is never walked. `default.css` is left out:
@@ -291,7 +291,7 @@ jobs:
       matrix:
         target: [calc_expr, config_toml, ssh_config, desktop_exec]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
       - uses: Swatinem/rust-cache@v2
         with:
@@ -332,7 +332,7 @@ jobs:
     # of the harness has been stable on main-push runs, so the advisory
     # continue-on-error is gone.
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       # `mesa-vulkan-drivers` installs lavapipe, the Vulkan software
       # rasteriser pikr renders through on runners with no usable GPU.
       - run:
@@ -357,7 +357,7 @@ jobs:
     needs: [changes, linux, windows, macos]
     if: fromJSON(needs.changes.outputs.run)['startup-gate']
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       # lavapipe via `mesa-vulkan-drivers` is the Vulkan driver on GPU-less
       # runners — the deterministic worst case for rendering.
       - run:
@@ -386,7 +386,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/rust-setup@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
         with:
           build-warnings: ''
@@ -472,7 +472,7 @@ jobs:
       contents: read
     steps:
       - if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Check the tag matches Cargo.toml
@@ -548,7 +548,7 @@ jobs:
           # `x86_64-unknown-linux-musl` is built by `build-musl` below.
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install Rust
         uses: kryptic-sh/actions/rust-setup@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
@@ -653,7 +653,7 @@ jobs:
       - name: Install build deps
         run: apk add --no-cache bash build-base curl git tar
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install Rust stable
         shell: bash
@@ -734,7 +734,7 @@ jobs:
           - { nfpm: amd64, target: x86_64-unknown-linux-gnu }
         format: [deb, rpm]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Install nfpm
         run: |
@@ -905,7 +905,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8
@@ -947,7 +947,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # No cache: the verify build is a one-off.
@@ -997,7 +997,7 @@ jobs:
       contents: write
     steps:
       # For Cargo.toml, which the package's metadata comes from.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: kryptic-sh/actions/alpine-apk@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
@@ -1032,7 +1032,7 @@ jobs:
     steps:
       # For Cargo.toml, which the package's metadata comes from, and the
       # .gitignore the AUR repository keeps.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: kryptic-sh/actions/aur-bin@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
@@ -1059,7 +1059,7 @@ jobs:
       contents: read
     steps:
       # For Cargo.toml, which the formula's metadata comes from.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: kryptic-sh/actions/brew-tap@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
@@ -1086,7 +1086,7 @@ jobs:
       contents: read
     steps:
       # For Cargo.toml, which the manifest's metadata comes from.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: kryptic-sh/actions/scoop-bucket@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
@@ -1115,7 +1115,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # Same setting as publish-crates, so the rehearsal builds with the same
