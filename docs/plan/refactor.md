@@ -1,4 +1,4 @@
-# 05 — Refactor: file seams, long functions, names and idiom
+# Refactor: file seams, long functions, names and idiom
 
 ## Status
 

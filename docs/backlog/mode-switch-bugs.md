@@ -18,4 +18,5 @@ three were found by reading the code, not reproduced.
   would also wait on the reader thread's lock until the producer closes.
 
 One mode constructor, shared with `app::run`, belongs to this fix. Fix it before
-slices 7 and 11 of [plan 05](../plan/05-refactor.md), so it is not moved twice.
+slices 7 and 11 of the [refactor plan](../plan/refactor.md), so it is not moved
+twice.

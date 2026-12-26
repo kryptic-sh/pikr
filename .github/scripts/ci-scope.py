@@ -189,7 +189,7 @@ class Rules(unittest.TestCase):
 
     def test_docs_run_only_prettier(self):
         self.assertEqual(
-            self.run_for("docs/backlog.md", "CHANGELOG.md", "docs/plan/00-index.md"),
+            self.run_for("docs/backlog.md", "CHANGELOG.md", "docs/plan/README.md"),
             {"prettier"},
         )
 
