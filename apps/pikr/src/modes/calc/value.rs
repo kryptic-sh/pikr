@@ -4,10 +4,21 @@
 use std::cmp::Ordering;
 
 use num_rational::BigRational;
-use num_traits::{Pow, ToPrimitive, Zero};
+use num_traits::{
+    Pow,
+    ToPrimitive,
+    Zero,
+};
 
-use super::number::{FloatFn, Num};
-use super::units::{Dims, NONE, Unit};
+use super::number::{
+    FloatFn,
+    Num,
+};
+use super::units::{
+    Dims,
+    NONE,
+    Unit,
+};
 
 /// The most a unit may be raised to (`m^3`): beyond it dimensions are
 /// nonsense and would overflow their counters.

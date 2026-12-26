@@ -5,17 +5,48 @@
 //! pikr redraws only when something changed, so it keeps one frame in
 //! flight: each frame has finished on the GPU before the next is recorded.
 
-use anyhow::{Context, Result, anyhow};
-use crcbl_app::adapter::{PowerPreference, pin};
-use crcbl_app::backend::GpuBackend;
-use crcbl_app::gpu_choice::{ChoiceOutcome, GpuChoice};
-use crcbl_app::present::{
-    FrameOutcome, Pacing, PresentError, Presenter, PresenterDesc, Transparency,
+use anyhow::{
+    Context,
+    Result,
+    anyhow,
 };
-use crcbl_frame::graph::{ImportedImage, InitialClaim, RenderGraph};
-use crcbl_frame::{TransientPool, UiRenderer};
-use crcbl_hal::{CommandEncoderDesc, CompositeAlpha, Features, ResourceState};
-use crcbl_shell::{Shell, ShellEvent, WindowId};
+use crcbl_app::adapter::{
+    PowerPreference,
+    pin,
+};
+use crcbl_app::backend::GpuBackend;
+use crcbl_app::gpu_choice::{
+    ChoiceOutcome,
+    GpuChoice,
+};
+use crcbl_app::present::{
+    FrameOutcome,
+    Pacing,
+    PresentError,
+    Presenter,
+    PresenterDesc,
+    Transparency,
+};
+use crcbl_frame::graph::{
+    ImportedImage,
+    InitialClaim,
+    RenderGraph,
+};
+use crcbl_frame::{
+    TransientPool,
+    UiRenderer,
+};
+use crcbl_hal::{
+    CommandEncoderDesc,
+    CompositeAlpha,
+    Features,
+    ResourceState,
+};
+use crcbl_shell::{
+    Shell,
+    ShellEvent,
+    WindowId,
+};
 use crcbl_ui::draw_list::DrawList;
 use crcbl_ui::image::ImageAtlas;
 use crcbl_ui::text::FontAtlas;

@@ -18,7 +18,10 @@
 
 #[cfg(windows)]
 pub fn attach_parent_console() {
-    use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+    use windows::Win32::System::Console::{
+        ATTACH_PARENT_PROCESS,
+        AttachConsole,
+    };
     // Ignore the result: failure means no parent console (GUI launch),
     // which is the normal Scoop / Explorer path.
     unsafe {
@@ -43,7 +46,11 @@ pub fn attach_parent_console() {}
 pub fn without_console<T>(f: impl FnOnce() -> T) -> T {
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::Console::{
-        FreeConsole, GetConsoleWindow, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+        FreeConsole,
+        GetConsoleWindow,
+        STD_ERROR_HANDLE,
+        STD_INPUT_HANDLE,
+        STD_OUTPUT_HANDLE,
         SetStdHandle,
     };
     // SAFETY: these calls take no pointers; they change only which console

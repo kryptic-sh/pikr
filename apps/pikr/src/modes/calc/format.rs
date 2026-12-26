@@ -5,7 +5,12 @@
 use num_bigint::BigInt;
 use num_integer::Integer;
 use num_rational::BigRational;
-use num_traits::{Pow, Signed, ToPrimitive, Zero};
+use num_traits::{
+    Pow,
+    Signed,
+    ToPrimitive,
+    Zero,
+};
 
 use super::number::Num;
 

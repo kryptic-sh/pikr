@@ -8,7 +8,10 @@
 
 #[cfg(windows)]
 use super::Payload;
-use super::{Entry, Mode};
+use super::{
+    Entry,
+    Mode,
+};
 use anyhow::Result;
 
 #[derive(Default)]
@@ -38,7 +41,11 @@ impl Mode for Clipboard {
 
 #[cfg(unix)]
 mod unix_impl {
-    use super::{Entry, Result, preview_label};
+    use super::{
+        Entry,
+        Result,
+        preview_label,
+    };
 
     pub fn collect() -> Result<Vec<Entry>> {
         // cliphist missing or failing → empty list, not an error; a missing
@@ -111,9 +118,16 @@ mod unix_impl {
 
 #[cfg(windows)]
 mod windows_impl {
-    use super::{Entry, Payload, Result, preview_label};
+    use super::{
+        Entry,
+        Payload,
+        Result,
+        preview_label,
+    };
     use windows::ApplicationModel::DataTransfer::{
-        Clipboard, ClipboardHistoryItemsResultStatus, StandardDataFormats,
+        Clipboard,
+        ClipboardHistoryItemsResultStatus,
+        StandardDataFormats,
     };
 
     pub fn collect() -> Result<Vec<Entry>> {
@@ -225,7 +239,10 @@ mod windows_impl {
 
     #[cfg(test)]
     mod tests {
-        use super::{Payload, make_entry};
+        use super::{
+            Payload,
+            make_entry,
+        };
 
         #[test]
         fn a_multi_line_item_is_labelled_on_one_line() {
@@ -242,7 +259,11 @@ mod windows_impl {
 #[cfg(all(test, unix))]
 mod tests {
     use super::PREVIEW_MAX;
-    use super::unix_impl::{copy_script, make_entry, parse_line};
+    use super::unix_impl::{
+        copy_script,
+        make_entry,
+        parse_line,
+    };
     use crate::modes::Payload;
 
     #[test]
@@ -350,7 +371,10 @@ mod tests {
 
 #[cfg(all(test, windows))]
 mod windows_tests {
-    use super::windows_impl::{collect, history_texts};
+    use super::windows_impl::{
+        collect,
+        history_texts,
+    };
 
     /// Whether history is on or off, asking for it must succeed: WinRT's
     /// `Clipboard` refuses activation outside a single-threaded apartment,

@@ -5,14 +5,32 @@
 use std::sync::Arc;
 
 use crate::cli::Mode as CliMode;
-use crate::modes::{Entry, Payload};
-use crate::picker::app_state::{
-    AppState, ConfirmCard, kb_custom_action, move_down_selection, needs_loaded_rows,
-    rerank_if_query_changed, selection_range,
+use crate::modes::{
+    Entry,
+    Payload,
 };
-use crate::picker::input::{Key, Modifiers, NamedKey};
-use crate::picker::keys::{Action, key_to_action};
-use crate::picker::query_text::{char_idx_to_byte, word_boundary_back};
+use crate::picker::app_state::{
+    AppState,
+    ConfirmCard,
+    kb_custom_action,
+    move_down_selection,
+    needs_loaded_rows,
+    rerank_if_query_changed,
+    selection_range,
+};
+use crate::picker::input::{
+    Key,
+    Modifiers,
+    NamedKey,
+};
+use crate::picker::keys::{
+    Action,
+    key_to_action,
+};
+use crate::picker::query_text::{
+    char_idx_to_byte,
+    word_boundary_back,
+};
 use crate::picker::state::VimMode;
 
 /// Rows a PageUp / PageDown moves the selection by.

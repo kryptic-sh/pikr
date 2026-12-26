@@ -10,7 +10,11 @@
 
 use anyhow::Result;
 use clap::Parser;
-use pikr::{app, cli, console_attach};
+use pikr::{
+    app,
+    cli,
+    console_attach,
+};
 
 fn main() -> Result<()> {
     let startup_started = std::time::Instant::now();

@@ -13,12 +13,22 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{
+    Duration,
+    SystemTime,
+    UNIX_EPOCH,
+};
 
-use serde::{Deserialize, Serialize};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 
 use crate::cli::Mode as CliMode;
-use crate::modes::{Entry, Payload};
+use crate::modes::{
+    Entry,
+    Payload,
+};
 
 /// Half-life for the recency decay. After this much time, a single use
 /// counts for half its original weight. Set to 14 days so a launcher

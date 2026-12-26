@@ -7,7 +7,10 @@
 //!   rasterised as PNG, and cached under `%LOCALAPPDATA%\pikr\icon-cache\`.
 //! - Other targets: returns an empty list.
 
-use super::{Entry, Mode};
+use super::{
+    Entry,
+    Mode,
+};
 use anyhow::Result;
 
 // Win32 icon-extraction helper — only compiled and linked on Windows.
@@ -59,12 +62,28 @@ impl Mode for Drun {
 
 #[cfg(unix)]
 mod unix_impl {
-    use super::{Entry, Result};
-    use freedesktop_desktop_entry::{DesktopEntry, Iter, default_paths};
-    use serde::{Deserialize, Serialize};
-    use std::collections::{HashMap, HashSet};
+    use super::{
+        Entry,
+        Result,
+    };
+    use freedesktop_desktop_entry::{
+        DesktopEntry,
+        Iter,
+        default_paths,
+    };
+    use serde::{
+        Deserialize,
+        Serialize,
+    };
+    use std::collections::{
+        HashMap,
+        HashSet,
+    };
     use std::ffi::OsStr;
-    use std::path::{Path, PathBuf};
+    use std::path::{
+        Path,
+        PathBuf,
+    };
     use std::time::SystemTime;
 
     /// The applications dirs to search, each at its first position:
@@ -611,10 +630,24 @@ mod unix_impl {
 
 #[cfg(all(test, unix))]
 mod tests {
-    use super::super::{Entry, Payload};
+    use super::super::{
+        Entry,
+        Payload,
+    };
     use super::unix_impl::{
-        CACHE_FORMAT, Listed, ShowIf, application_dirs, collect_in, current_locales, entries_from,
-        insert_first, load_cache, parse_exec, pick_locale, strip_field_codes, tree_mtime,
+        CACHE_FORMAT,
+        Listed,
+        ShowIf,
+        application_dirs,
+        collect_in,
+        current_locales,
+        entries_from,
+        insert_first,
+        load_cache,
+        parse_exec,
+        pick_locale,
+        strip_field_codes,
+        tree_mtime,
         write_cache,
     };
     use std::collections::HashMap;

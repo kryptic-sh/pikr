@@ -4,8 +4,14 @@
 //! describes what to do when it is selected. Execution is mode-agnostic and
 //! handled by [`execute`] — modes never run code themselves.
 
-use anyhow::{Context, Result};
-use std::process::{Command, Stdio};
+use anyhow::{
+    Context,
+    Result,
+};
+use std::process::{
+    Command,
+    Stdio,
+};
 
 pub mod calc;
 pub mod clipboard;
@@ -219,7 +225,10 @@ fn set_clipboard(text: &str) -> Result<()> {
 /// it: an error when none is, or when it fails.
 #[cfg(unix)]
 fn pipe_to_first(tools: &[(&str, &[&str])], text: &str) -> Result<()> {
-    use std::io::{ErrorKind, Write};
+    use std::io::{
+        ErrorKind,
+        Write,
+    };
 
     for (program, args) in tools {
         let mut child = match Command::new(program)
@@ -323,7 +332,10 @@ fn spawn_and_wait(program: &str, args: &[String]) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Payload, spawn_and_wait};
+    use super::{
+        Payload,
+        spawn_and_wait,
+    };
 
     fn args(s: &[&str]) -> Vec<String> {
         s.iter().map(|a| a.to_string()).collect()

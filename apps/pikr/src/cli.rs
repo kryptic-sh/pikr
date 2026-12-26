@@ -1,9 +1,17 @@
 //! CLI surface.
 
 use clap::error::ErrorKind;
-use clap::{ArgAction, CommandFactory, Parser, ValueEnum};
+use clap::{
+    ArgAction,
+    CommandFactory,
+    Parser,
+    ValueEnum,
+};
 use clap_complete::Shell;
-use std::io::{self, Write};
+use std::io::{
+    self,
+    Write,
+};
 use std::path::PathBuf;
 
 pub use crate::picker::keyspec::KbCustom;

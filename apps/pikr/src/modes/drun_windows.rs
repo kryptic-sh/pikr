@@ -27,18 +27,43 @@
 #![allow(unsafe_code)]
 
 use super::icons_windows;
-use crate::modes::{Entry, Payload};
-use anyhow::{Context, Result};
-use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver};
+use crate::modes::{
+    Entry,
+    Payload,
+};
+use anyhow::{
+    Context,
+    Result,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
+use std::path::{
+    Path,
+    PathBuf,
+};
+use std::sync::mpsc::{
+    self,
+    Receiver,
+};
 use std::thread::JoinHandle;
 use windows::Win32::System::Com::{
-    COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize,
+    COINIT_APARTMENTTHREADED,
+    CoInitializeEx,
+    CoTaskMemFree,
+    CoUninitialize,
 };
 use windows::Win32::UI::Shell::{
-    BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT,
-    SHGetKnownFolderItem, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+    BHID_EnumItems,
+    FOLDERID_AppsFolder,
+    IEnumShellItems,
+    IShellItem,
+    KF_FLAG_DEFAULT,
+    SHGetKnownFolderItem,
+    SIGDN,
+    SIGDN_NORMALDISPLAY,
+    SIGDN_PARENTRELATIVEPARSING,
 };
 
 /// `shell:` namespace prefix that turns an app id back into its AppsFolder
@@ -137,7 +162,11 @@ fn collect_cached(
 /// Activate the AppsFolder item `app_id` through the shell, as Start does.
 pub fn launch(app_id: &str) -> Result<()> {
     use std::os::windows::ffi::OsStrExt;
-    use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW};
+    use windows::Win32::UI::Shell::{
+        SEE_MASK_NOASYNC,
+        SHELLEXECUTEINFOW,
+        ShellExecuteExW,
+    };
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
     let _com = ComApartment::enter();

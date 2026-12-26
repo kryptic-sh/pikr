@@ -14,7 +14,10 @@
 //! icon, cached once at `%LOCALAPPDATA%\pikr\icon-cache\__fallback__.png`.
 #![allow(unsafe_code)]
 
-use std::path::{Path, PathBuf};
+use std::path::{
+    Path,
+    PathBuf,
+};
 use windows::Win32::Graphics::Gdi::HBITMAP;
 use windows::Win32::UI::Shell::IShellItem;
 
@@ -56,7 +59,10 @@ fn cache_dir() -> Option<PathBuf> {
 /// short, filesystem-safe, and deterministic — app ids contain `\`, `!` and
 /// `://`.
 pub fn icon_cache_path(key: &str) -> Option<PathBuf> {
-    use sha2::{Digest, Sha256};
+    use sha2::{
+        Digest,
+        Sha256,
+    };
     let hash = Sha256::digest(key.as_bytes());
     let hash_hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
     Some(cache_dir()?.join(format!("{hash_hex}.png")))
@@ -147,7 +153,10 @@ pub(super) fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()>
 fn extract_item_icon_png(item: &IShellItem) -> Option<Vec<u8>> {
     use windows::Win32::Foundation::SIZE;
     use windows::Win32::Graphics::Gdi::DeleteObject;
-    use windows::Win32::UI::Shell::{IShellItemImageFactory, SIIGBF_ICONONLY};
+    use windows::Win32::UI::Shell::{
+        IShellItemImageFactory,
+        SIIGBF_ICONONLY,
+    };
     use windows::core::Interface;
 
     let factory: IShellItemImageFactory = item.cast().ok()?;
@@ -176,7 +185,11 @@ fn extract_generic_app_icon_png() -> Option<Vec<u8>> {
     use std::os::windows::ffi::OsStrExt;
     use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
     use windows::Win32::UI::Shell::{
-        SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SHGetFileInfoW,
+        SHFILEINFOW,
+        SHGFI_ICON,
+        SHGFI_LARGEICON,
+        SHGFI_USEFILEATTRIBUTES,
+        SHGetFileInfoW,
     };
     use windows::Win32::UI::WindowsAndMessaging::DestroyIcon;
 
@@ -215,7 +228,10 @@ fn extract_generic_app_icon_png() -> Option<Vec<u8>> {
 /// caller. The colour and mask bitmaps `GetIconInfo` creates are deleted here.
 fn hicon_to_png(hicon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<Vec<u8>> {
     use windows::Win32::Graphics::Gdi::DeleteObject;
-    use windows::Win32::UI::WindowsAndMessaging::{GetIconInfo, ICONINFO};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetIconInfo,
+        ICONINFO,
+    };
 
     let mut icon_info: ICONINFO = unsafe { std::mem::zeroed() };
     unsafe { GetIconInfo(hicon, &mut icon_info) }.ok()?;
@@ -244,7 +260,14 @@ fn hicon_to_png(hicon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option
 fn hbitmap_to_png(hbm: HBITMAP) -> Option<Vec<u8>> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::{
-        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, GetDC, GetDIBits, GetObjectW,
+        BI_RGB,
+        BITMAP,
+        BITMAPINFO,
+        BITMAPINFOHEADER,
+        DIB_RGB_COLORS,
+        GetDC,
+        GetDIBits,
+        GetObjectW,
         ReleaseDC,
     };
 
@@ -322,7 +345,13 @@ fn hbitmap_to_png(hbm: HBITMAP) -> Option<Vec<u8>> {
     // --- Steps 3 and 4: BGRA → RGBA, then PNG ---
     // The alpha bytes are taken as they come, straight and never replaced,
     // as this path has always read them.
-    use crcbl_image::raw::{AllZeroAlpha, Alpha, ChannelOrder, RawPixels, RowOrder};
+    use crcbl_image::raw::{
+        AllZeroAlpha,
+        Alpha,
+        ChannelOrder,
+        RawPixels,
+        RowOrder,
+    };
     let raw = RawPixels {
         width,
         height,

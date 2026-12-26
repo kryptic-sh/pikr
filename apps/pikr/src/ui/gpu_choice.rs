@@ -8,7 +8,10 @@
 use std::path::Path;
 
 use crcbl_app::backend::GpuBackend;
-use crcbl_app::gpu_choice::{ChoiceOutcome, GpuChoice};
+use crcbl_app::gpu_choice::{
+    ChoiceOutcome,
+    GpuChoice,
+};
 
 /// The state file, in crcbl's own text form for a choice.
 const FILE: &str = "gpu-choice";
@@ -77,7 +80,12 @@ fn save_to(path: &Path, choice: &GpuChoice) {
 mod tests {
     use super::*;
     use crcbl_app::gpu_choice::Ignored;
-    use crcbl_hal::{AdapterId, AdapterInfo, BackendKind, DeviceType};
+    use crcbl_hal::{
+        AdapterId,
+        AdapterInfo,
+        BackendKind,
+        DeviceType,
+    };
 
     fn choice(backend: GpuBackend) -> GpuChoice {
         GpuChoice::of(

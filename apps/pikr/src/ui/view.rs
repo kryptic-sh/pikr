@@ -1,20 +1,37 @@
 //! The picker's UI tree, rebuilt from the session on every frame —
 //! tokyonight/rofi-style layout. Styling lives in `styles/default.css`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{
+    HashMap,
+    HashSet,
+};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use crcbl_image::Rgba8Image;
 use crcbl_ui::font::Font;
 use crcbl_ui::font::layout::TextLayout;
-use crcbl_ui::image::{AtlasImage, ImageAtlas};
-use crcbl_ui::style::{Declaration, Sides};
-use crcbl_ui::tree::{LengthAuto, NodeKey, Position, Ui};
+use crcbl_ui::image::{
+    AtlasImage,
+    ImageAtlas,
+};
+use crcbl_ui::style::{
+    Declaration,
+    Sides,
+};
+use crcbl_ui::tree::{
+    LengthAuto,
+    NodeKey,
+    Position,
+    Ui,
+};
 use glam::Vec2;
 
 use crate::picker::icons::IconCache;
-use crate::picker::query_text::{empty_state_text, mask_password};
+use crate::picker::query_text::{
+    empty_state_text,
+    mask_password,
+};
 use crate::picker::session::Session;
 use crate::picker::state::VimMode;
 

@@ -12,11 +12,21 @@ use crate::picker::app_state::AppState;
 use crate::picker::app_state::tests::app_state;
 use crate::picker::keyspec::KbCustom;
 use crate::picker::state::VimMode;
-use crate::ui::view::{VISIBLE_ROWS, window_height};
+use crate::ui::view::{
+    VISIBLE_ROWS,
+    window_height,
+};
 use crcbl_app::backend::GpuBackend;
-use crcbl_shell::{HeadlessShell, KeyCode, Modifiers as ShellModifiers};
+use crcbl_shell::{
+    HeadlessShell,
+    KeyCode,
+    Modifiers as ShellModifiers,
+};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{
+    AtomicBool,
+    Ordering,
+};
 
 /// One scripted input.
 enum Input {

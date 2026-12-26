@@ -1,12 +1,26 @@
 //! pikr process fixture.
 
 use super::sway::Sway;
-use std::io::{Read as _, Write as _};
+use std::io::{
+    Read as _,
+    Write as _,
+};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::process::{
+    Child,
+    Command,
+    Stdio,
+};
+use std::sync::{
+    Arc,
+    Mutex,
+    OnceLock,
+};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::{
+    Duration,
+    Instant,
+};
 
 /// What pikr logs at debug level once the window system has given it the
 /// keyboard: keys sent before it go nowhere.

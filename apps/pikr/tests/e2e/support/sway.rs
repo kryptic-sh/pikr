@@ -1,8 +1,18 @@
 //! Sway headless fixture.
 
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::path::{
+    Path,
+    PathBuf,
+};
+use std::process::{
+    Child,
+    Command,
+    Stdio,
+};
+use std::time::{
+    Duration,
+    Instant,
+};
 
 /// A running `sway --headless` session.
 ///
@@ -119,7 +129,10 @@ fn tempdir() -> PathBuf {
 /// considered but two `Sway::headless()` calls within ~1 ms can share
 /// `subsec_nanos` on coarse clocks; a counter avoids that entirely.
 fn rand_suffix() -> u32 {
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::atomic::{
+        AtomicU32,
+        Ordering,
+    };
     static SEQ: AtomicU32 = AtomicU32::new(0);
     SEQ.fetch_add(1, Ordering::Relaxed)
 }

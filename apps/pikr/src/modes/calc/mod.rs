@@ -23,12 +23,21 @@ mod value;
 
 use std::collections::HashMap;
 
-use super::{Entry, Mode};
+use super::{
+    Entry,
+    Mode,
+};
 use anyhow::Result;
 
 pub use format::Separators;
-pub use locale::{separators, validate as validate_separators};
-pub use rates::{Rates, load as load_rates};
+pub use locale::{
+    separators,
+    validate as validate_separators,
+};
+pub use rates::{
+    Rates,
+    load as load_rates,
+};
 
 /// Hard cap on expression length, in characters. The parser's own nesting
 /// limit is what keeps it off the end of the stack; this only bounds the

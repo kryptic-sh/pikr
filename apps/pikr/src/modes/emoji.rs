@@ -1,6 +1,10 @@
 //! emoji mode — searchable emoji picker via the `emojis` crate.
 
-use super::{Entry, Mode, Payload};
+use super::{
+    Entry,
+    Mode,
+    Payload,
+};
 use anyhow::Result;
 
 #[derive(Default)]

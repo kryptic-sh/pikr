@@ -1,10 +1,16 @@
 //! ssh mode — SSH host picker from `~/.ssh/config` (and `/etc/ssh/ssh_config`
 //! on Unix), following their `Include`s, and the hosts in `known_hosts`.
 
-use super::{Entry, Mode};
+use super::{
+    Entry,
+    Mode,
+};
 use anyhow::Result;
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::{
+    Path,
+    PathBuf,
+};
 
 #[derive(Default)]
 pub struct Ssh;

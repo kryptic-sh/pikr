@@ -8,14 +8,30 @@
 //! cached rates stay in use and a first run has none.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::{
+    Path,
+    PathBuf,
+};
+use std::process::{
+    Command,
+    Stdio,
+};
 use std::sync::mpsc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{
+    Duration,
+    SystemTime,
+    UNIX_EPOCH,
+};
 
 use num_rational::BigRational;
-use num_traits::{Signed, Zero};
-use serde::{Deserialize, Serialize};
+use num_traits::{
+    Signed,
+    Zero,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 
 use super::number::decimal;
 

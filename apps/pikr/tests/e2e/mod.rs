@@ -16,7 +16,12 @@
 mod support;
 
 use std::time::Duration;
-use support::{Key, Pikr, Sway, Wtype};
+use support::{
+    Key,
+    Pikr,
+    Sway,
+    Wtype,
+};
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 

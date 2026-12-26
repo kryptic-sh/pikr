@@ -111,10 +111,20 @@ mod startup_readiness_script {
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
     use std::os::unix::process::CommandExt;
-    use std::path::{Path, PathBuf};
-    use std::process::{Command, Output, Stdio};
+    use std::path::{
+        Path,
+        PathBuf,
+    };
+    use std::process::{
+        Command,
+        Output,
+        Stdio,
+    };
     use std::thread;
-    use std::time::{Duration, Instant};
+    use std::time::{
+        Duration,
+        Instant,
+    };
 
     /// Focus-marker polls (10 ms apart) allowed when the fake pikr does log
     /// focus: far more than its start ever takes, which only a hang uses up.

@@ -13,7 +13,10 @@ pub mod query_text;
 pub mod session;
 pub mod state;
 
-use std::path::{Path, PathBuf};
+use std::path::{
+    Path,
+    PathBuf,
+};
 
 /// Where pikr persists the state file `name` (query history, frecency):
 /// `$XDG_STATE_HOME/pikr/<name>` on unix (macOS included), and
@@ -118,7 +121,10 @@ pub(crate) fn with_state_lock(path: &Path, update: impl FnOnce()) {
 /// `path` open without delete sharing.
 pub(crate) fn write_private_state(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
-    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::atomic::{
+        AtomicU64,
+        Ordering,
+    };
     static SEQ: AtomicU64 = AtomicU64::new(0);
 
     let mut tmp = path.as_os_str().to_owned();
@@ -177,7 +183,11 @@ fn sync_dir(dir: &Path) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod state_path_tests {
-    use super::{state_file_path, sync_dir, write_private_state};
+    use super::{
+        state_file_path,
+        sync_dir,
+        write_private_state,
+    };
 
     /// Every shipped platform must persist state; a `None` here silently
     /// turns history and frecency into per-session memory.

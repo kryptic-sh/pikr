@@ -80,7 +80,11 @@ fn one_char(text: &str) -> Option<char> {
 
 #[cfg(windows)]
 fn system() -> System {
-    use windows::Win32::Globalization::{GetLocaleInfoEx, LOCALE_SDECIMAL, LOCALE_STHOUSAND};
+    use windows::Win32::Globalization::{
+        GetLocaleInfoEx,
+        LOCALE_SDECIMAL,
+        LOCALE_STHOUSAND,
+    };
     use windows::core::PCWSTR;
 
     let read = |kind: u32| -> Option<char> {

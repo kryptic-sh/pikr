@@ -6,10 +6,21 @@
 //! answer when it differs, so a font installed or removed since shows from
 //! the launch after.
 
-use std::path::{Path, PathBuf};
+use std::path::{
+    Path,
+    PathBuf,
+};
 
-use crcbl_ui::font::system::crcbl_font::{FontMatch, FontQuery, FontStyle, SystemFonts};
-use serde::{Deserialize, Serialize};
+use crcbl_ui::font::system::crcbl_font::{
+    FontMatch,
+    FontQuery,
+    FontStyle,
+    SystemFonts,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 
 /// The state file.
 const FILE: &str = "fonts.toml";

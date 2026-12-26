@@ -23,8 +23,16 @@
 #[path = "e2e/support/mod.rs"]
 mod support;
 
-use std::time::{Duration, Instant};
-use support::{Key, Pikr, Sway, Wtype};
+use std::time::{
+    Duration,
+    Instant,
+};
+use support::{
+    Key,
+    Pikr,
+    Sway,
+    Wtype,
+};
 
 /// The acceptance gate: 500 ms from spawn to exit after accept.
 const E2E_DEADLINE: Duration = Duration::from_millis(500);

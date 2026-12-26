@@ -1,7 +1,13 @@
 //! TOML config loader. In-memory defaults; never auto-writes a default file.
 
-use anyhow::{Context, Result};
-use serde::{Deserialize, Serialize};
+use anyhow::{
+    Context,
+    Result,
+};
+use serde::{
+    Deserialize,
+    Serialize,
+};
 use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

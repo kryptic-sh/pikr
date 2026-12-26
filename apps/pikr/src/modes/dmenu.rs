@@ -1,9 +1,20 @@
 //! dmenu mode — stdin in, stdout out.
 
-use super::{Entry, Mode};
+use super::{
+    Entry,
+    Mode,
+};
 use anyhow::Result;
-use std::io::{self, BufRead, IsTerminal, Read};
-use std::sync::{Arc, mpsc};
+use std::io::{
+    self,
+    BufRead,
+    IsTerminal,
+    Read,
+};
+use std::sync::{
+    Arc,
+    mpsc,
+};
 
 #[derive(Default)]
 pub struct Dmenu;

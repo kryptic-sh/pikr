@@ -7,7 +7,10 @@
 
 use std::{
     collections::HashMap,
-    path::{Path, PathBuf},
+    path::{
+        Path,
+        PathBuf,
+    },
     sync::Arc,
     time::Duration,
 };
@@ -17,8 +20,16 @@ use std::collections::HashSet;
 #[cfg(unix)]
 use std::ffi::OsString;
 
-use crcbl_image::theme::{FileVersion, IconThemes, SearchPath};
-use crcbl_image::{ImageError, Limits, Rgba8Image};
+use crcbl_image::theme::{
+    FileVersion,
+    IconThemes,
+    SearchPath,
+};
+use crcbl_image::{
+    ImageError,
+    Limits,
+    Rgba8Image,
+};
 
 /// Conventional generic-application icon names tried in order when an
 /// entry's `Icon=` is missing or doesn't resolve. Hicolor + most theme
@@ -237,7 +248,16 @@ fn read_capped(path: &Path, cap: u64) -> std::io::Result<Vec<u8>> {
 /// `size` × `size` square. SVG has no signature; anything unrecognised is
 /// tried as SVG, which rejects what is not.
 fn decode(bytes: &[u8], size: u32) -> Result<Rgba8Image, ImageError> {
-    use crcbl_image::{bmp, ico, jpeg, png, resize, svg, webp, xpm};
+    use crcbl_image::{
+        bmp,
+        ico,
+        jpeg,
+        png,
+        resize,
+        svg,
+        webp,
+        xpm,
+    };
     let image = if bytes.starts_with(b"\x89PNG") {
         png::decode(bytes, &ICON_LIMITS)?
     } else if bytes.starts_with(&[0xff, 0xd8]) {

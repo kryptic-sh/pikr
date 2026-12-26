@@ -9,8 +9,17 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::modes::Entry;
-use nucleo::pattern::{Atom, AtomKind, CaseMatching, Normalization};
-use nucleo::{Config, Matcher as NucleoMatcher, Utf32Str};
+use nucleo::pattern::{
+    Atom,
+    AtomKind,
+    CaseMatching,
+    Normalization,
+};
+use nucleo::{
+    Config,
+    Matcher as NucleoMatcher,
+    Utf32Str,
+};
 use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 

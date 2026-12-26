@@ -1,8 +1,14 @@
 //! Vim keymap → picker action + dispatch.
 
-use super::input::{Key, NamedKey};
+use super::input::{
+    Key,
+    NamedKey,
+};
 
-use super::state::{PickerState, VimMode};
+use super::state::{
+    PickerState,
+    VimMode,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {

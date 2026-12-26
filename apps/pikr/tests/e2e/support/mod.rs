@@ -6,4 +6,7 @@ pub mod wtype;
 
 pub use pikr::Pikr;
 pub use sway::Sway;
-pub use wtype::{Key, Wtype};
+pub use wtype::{
+    Key,
+    Wtype,
+};

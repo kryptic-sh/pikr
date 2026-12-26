@@ -15,9 +15,16 @@
 //! keyboard) uploads its own keymap whose key codes stand for physical keys
 //! they are not.
 
-use crcbl_shell::{Keysym, Modifiers as CrcblModifiers};
+use crcbl_shell::{
+    Keysym,
+    Modifiers as CrcblModifiers,
+};
 
-use crate::picker::input::{Key, Modifiers, NamedKey};
+use crate::picker::input::{
+    Key,
+    Modifiers,
+    NamedKey,
+};
 
 pub fn modifiers_from_crcbl(mods: CrcblModifiers) -> Modifiers {
     let mods = mods.chord();

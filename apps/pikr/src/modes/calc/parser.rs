@@ -24,9 +24,18 @@ use astro_float::BigFloat;
 use num_rational::BigRational;
 
 use super::lexer::Token;
-use super::number::{FloatFn, Num};
-use super::rates::{Rates, Source};
-use super::units::{self, Unit};
+use super::number::{
+    FloatFn,
+    Num,
+};
+use super::rates::{
+    Rates,
+    Source,
+};
+use super::units::{
+    self,
+    Unit,
+};
 use super::value::Value;
 
 /// How deep parentheses, function calls and prefix operators may nest. The

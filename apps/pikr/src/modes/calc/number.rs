@@ -5,10 +5,21 @@
 use std::cell::RefCell;
 use std::cmp::Ordering;
 
-use astro_float::{BigFloat, Consts, Radix, RoundingMode};
+use astro_float::{
+    BigFloat,
+    Consts,
+    Radix,
+    RoundingMode,
+};
 use num_bigint::BigInt;
 use num_rational::BigRational;
-use num_traits::{One, Pow, Signed, ToPrimitive, Zero};
+use num_traits::{
+    One,
+    Pow,
+    Signed,
+    ToPrimitive,
+    Zero,
+};
 
 /// Bits of precision for approximate values: about 57 significant decimal
 /// digits, far past the 20 a result is shown with, so rounding error never

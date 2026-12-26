@@ -13,7 +13,10 @@
 //! (on Windows `Command::new` only tries `.exe`, so `foo.cmd` listed as `foo`
 //! would not run at all).
 
-use super::{Entry, Mode};
+use super::{
+    Entry,
+    Mode,
+};
 use anyhow::Result;
 use std::collections::BTreeMap;
 use std::fs::Metadata;
@@ -219,7 +222,10 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn scan_dir_follows_symlinked_executables() {
-        use std::os::unix::fs::{PermissionsExt, symlink};
+        use std::os::unix::fs::{
+            PermissionsExt,
+            symlink,
+        };
 
         let dir = tempfile::tempdir().expect("tempdir");
         let real_exec = dir.path().join("real-exec");

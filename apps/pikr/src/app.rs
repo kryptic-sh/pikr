@@ -3,14 +3,25 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use crate::cli::{Cli, Mode};
+use crate::cli::{
+    Cli,
+    Mode,
+};
 use crate::config::Config;
 use crate::modes;
 use crate::picker::app_state::AppState;
 use crate::picker::session::Session;
 use crate::picker::state::PickerState;
-use crate::ui::run::{Content, MESSAGE_HEIGHT, WindowSpec};
-use crate::ui::view::{VISIBLE_ROWS, password_window_height, window_height};
+use crate::ui::run::{
+    Content,
+    MESSAGE_HEIGHT,
+    WindowSpec,
+};
+use crate::ui::view::{
+    VISIBLE_ROWS,
+    password_window_height,
+    window_height,
+};
 use anyhow::Result;
 
 /// The window width when `--width` doesn't set one.

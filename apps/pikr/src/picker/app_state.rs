@@ -8,10 +8,20 @@ use std::sync::Arc;
 
 use crate::cli::Mode as CliMode;
 use crate::modes::Entry;
-use crate::picker::input::{Key, Modifiers, NamedKey};
+use crate::picker::input::{
+    Key,
+    Modifiers,
+    NamedKey,
+};
 use crate::picker::keys::Action;
-use crate::picker::matcher::{Match, Matcher};
-use crate::picker::state::{PickerState, VimMode};
+use crate::picker::matcher::{
+    Match,
+    Matcher,
+};
+use crate::picker::state::{
+    PickerState,
+    VimMode,
+};
 
 /// A pending `--kb-custom KEY=PROMPT` confirmation, shown as a card on the
 /// highlighted row until Enter (accept) or Esc / Left (dismiss).

@@ -4,7 +4,11 @@
 use std::fmt;
 use std::str::FromStr;
 
-use super::input::{Key, Modifiers, NamedKey};
+use super::input::{
+    Key,
+    Modifiers,
+    NamedKey,
+};
 
 /// A single key chord: a key plus the exact set of modifiers held with it.
 #[derive(Debug, Clone, PartialEq, Eq)]

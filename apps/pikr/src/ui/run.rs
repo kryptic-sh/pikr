@@ -3,31 +3,82 @@
 
 use std::path::PathBuf;
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::{
+    Duration,
+    Instant,
+};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{
+    Context,
+    Result,
+    anyhow,
+};
 use crcbl_shell::{
-    ButtonState, ClipboardContent, ClipboardRequestId, CloseReply, CursorIcon, LogicalSize,
-    MimeType, MonitorInfo, PanelAnchor, PanelDesc, PanelKeyboard, PanelLayer, PhysicalRect,
-    PointerButton, ScrollDelta, Shell, ShellCaps, ShellEvent, TextPurpose, WindowDesc, WindowId,
+    ButtonState,
+    ClipboardContent,
+    ClipboardRequestId,
+    CloseReply,
+    CursorIcon,
+    LogicalSize,
+    MimeType,
+    MonitorInfo,
+    PanelAnchor,
+    PanelDesc,
+    PanelKeyboard,
+    PanelLayer,
+    PhysicalRect,
+    PointerButton,
+    ScrollDelta,
+    Shell,
+    ShellCaps,
+    ShellEvent,
+    TextPurpose,
+    WindowDesc,
+    WindowId,
     WindowRole,
 };
 use crcbl_ui::draw_list::DrawList;
 use crcbl_ui::font::Font;
 use crcbl_ui::text::FontAtlas;
-use crcbl_ui::tree::{AvailableSpace, Ui};
+use crcbl_ui::tree::{
+    AvailableSpace,
+    Ui,
+};
 use crcbl_ui::widget::PointerInput;
 use glam::Vec2;
 
-use crate::modes::{self, dmenu::LoadedEntries};
+use crate::modes::{
+    self,
+    dmenu::LoadedEntries,
+};
 use crate::picker::icon_theme;
-use crate::picker::session::{Outcome, Session};
+use crate::picker::session::{
+    Outcome,
+    Session,
+};
 use crate::picker::state::VimMode;
-use crate::ui::font_lookup::{self, Lookup};
-use crate::ui::gpu::{Gpu, platform_backend};
+use crate::ui::font_lookup::{
+    self,
+    Lookup,
+};
+use crate::ui::gpu::{
+    Gpu,
+    platform_backend,
+};
 use crate::ui::gpu_choice;
-use crate::ui::keyboard::{key_from_commit, key_from_press, modifiers_from_crcbl};
-use crate::ui::view::{Icons, PANEL_RADIUS, Preedit, QueryFont, View, first_page_icons};
+use crate::ui::keyboard::{
+    key_from_commit,
+    key_from_press,
+    modifiers_from_crcbl,
+};
+use crate::ui::view::{
+    Icons,
+    PANEL_RADIUS,
+    Preedit,
+    QueryFont,
+    View,
+    first_page_icons,
+};
 
 /// The caret's blink half-period: crcbl's own, so pikr's query caret blinks
 /// with every crcbl text field.
@@ -740,7 +791,10 @@ impl<'a> Window<'a> {
                 self.step(outcome)
             }
             Content::Message(_) => {
-                use crate::picker::input::{Key, NamedKey};
+                use crate::picker::input::{
+                    Key,
+                    NamedKey,
+                };
                 if *key == Key::Named(NamedKey::Escape) {
                     Step::Exit(Vec::new(), 0)
                 } else {
@@ -1070,7 +1124,11 @@ mod tests {
     fn the_input_method_composes_only_while_the_query_takes_text() {
         use crate::cli::Mode as CliMode;
         use crate::picker::app_state::tests::app_state;
-        use crate::picker::input::{Key, Modifiers, NamedKey};
+        use crate::picker::input::{
+            Key,
+            Modifiers,
+            NamedKey,
+        };
 
         let picker = |password| Content::Picker {
             session: Box::new(Session::new(
