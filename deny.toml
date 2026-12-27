@@ -21,6 +21,12 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant folded into zbus 6; accesskit_unix 0.24 is on zbus 5" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names folded into zbus 6; accesskit_unix 0.24 is on zbus 5" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive folded into zbus 6; accesskit_unix 0.24 is on zbus 5" },
+    # `zbus` before 6.9.0 stops reading a D-Bus connection when a message has a
+    # header field it doesn't know, so another local program can cut a program
+    # off from the bus: here, a screen reader would lose pikr. It comes in the
+    # same way as the three above, and `zbus` 5 has no fix. Remove it once
+    # that `zbus` is 6.9.0 or later (docs/backlog/accesskit-zbus-6.md).
+    { id = "RUSTSEC-2026-0724", reason = "no fix for zbus 5, which accesskit_unix 0.24 needs" },
 ]
 
 [licenses]

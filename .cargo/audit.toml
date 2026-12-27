@@ -1,0 +1,10 @@
+# cargo-audit's configuration, read when it runs from the repository root.
+# `deny.toml`'s `[advisories] ignore` is cargo-deny's list: a vulnerability is
+# ignored in both or in neither, and `deny.toml` says why. An unmaintained
+# notice needs no entry here, as `cargo audit` only warns on it.
+
+[advisories]
+ignore = [
+    # `zbus` 5, through `accesskit_unix`. Remove with its `deny.toml` entry.
+    "RUSTSEC-2026-0724",
+]

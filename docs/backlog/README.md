@@ -16,6 +16,7 @@ deletes its file and its line.
 
 ## CI and dependencies
 
+- [Drop the `zbus` advisories once AccessKit is on `zbus` 6](accesskit-zbus-6.md)
 - [Check whether CI still needs the Node 24 opt-in](javascript-actions-node24.md)
 - [Nothing tests a newer stable Rust](newer-stable-rust.md)
 - [`num-bigint` 0.5 waits for `num-rational` 0.5](num-bigint-0-5.md)
