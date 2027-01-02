@@ -26,9 +26,15 @@ Environment:
   PIKR_FOCUS_NUDGE_ATTEMPT   Poll at which the headless-compositor F12 nudge
                              is sent if focus has not arrived (default: 10)
 
-Run this inside the graphical Wayland session being measured. Do not switch
-focus while the probe runs. Keys are sent only after Pikr reports compositor
-focus. Repeat the probe several times; lower --delay to find the boundary.
+Run inside an isolated headless Wayland compositor (such as `WLR_BACKENDS=headless sway`)
+with an isolated XDG_RUNTIME_DIR and WAYLAND_DISPLAY (without DISPLAY or
+WAYLAND_SOCKET), and scratch XDG_STATE_HOME and XDG_CACHE_HOME directories.
+Never run against the live desktop session: Pikr takes keyboard focus on the
+overlay layer and swallows input, and without scratch XDG directories it
+writes to real history and frecency.
+
+Keys are sent only after Pikr reports compositor focus. Repeat the probe
+several times; lower --delay or --e2e-delay to find the boundary.
 EOF
 }
 
@@ -74,7 +80,7 @@ if [[ ! "$e2e_delay" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
 fi
 
 if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
-  printf 'error: WAYLAND_DISPLAY is not set; run inside the target Wayland session\n' >&2
+  printf 'error: WAYLAND_DISPLAY is not set; run inside an isolated headless Wayland compositor (e.g. WLR_BACKENDS=headless sway) with scratch XDG_STATE_HOME and XDG_CACHE_HOME\n' >&2
   exit 2
 fi
 

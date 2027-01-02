@@ -21,7 +21,3 @@ deletes its file and its line.
 - [Nothing tests a newer stable Rust](newer-stable-rust.md)
 - [`num-bigint` 0.5 waits for `num-rational` 0.5](num-bigint-0-5.md)
 - [Move the publish secrets to the `release` environment](publish-secrets-environment.md)
-
-## Tests and scripts
-
-- [The startup script asks to run in the live session](startup-script-live-session.md)
