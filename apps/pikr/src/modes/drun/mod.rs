@@ -3,7 +3,7 @@
 //! - Unix: parses XDG `.desktop` files via `freedesktop-desktop-entry`,
 //!   including Flatpak's exported ones (see `crate::flatpak`).
 //! - Windows: enumerates `shell:AppsFolder`, the list behind Start's "All
-//!   apps" (see `drun_windows.rs`). Icons are extracted through the shell,
+//!   apps" (see `windows_impl.rs`). Icons are extracted through the shell,
 //!   rasterised as PNG, and cached under `%LOCALAPPDATA%\pikr\icon-cache\`.
 //! - Other targets: returns an empty list.
 
@@ -15,11 +15,9 @@ use anyhow::Result;
 
 // Win32 icon-extraction helper — only compiled and linked on Windows.
 #[cfg(windows)]
-#[path = "drun_icons_windows.rs"]
 mod icons_windows;
 
 #[cfg(windows)]
-#[path = "drun_windows.rs"]
 mod windows_impl;
 
 #[cfg(windows)]
