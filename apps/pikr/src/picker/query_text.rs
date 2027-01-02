@@ -52,7 +52,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn char_idx_to_byte_ascii() {
+    fn char_idx_to_byte_maps_ascii_and_clamps_end() {
         let s = "hello";
         assert_eq!(char_idx_to_byte(s, 0), 0);
         assert_eq!(char_idx_to_byte(s, 3), 3);
@@ -61,7 +61,7 @@ mod tests {
     }
 
     #[test]
-    fn char_idx_to_byte_multibyte() {
+    fn char_idx_to_byte_skips_multibyte_chars() {
         // "héllo" — é is 2 bytes in UTF-8.
         let s = "héllo";
         assert_eq!(char_idx_to_byte(s, 0), 0);
@@ -79,20 +79,20 @@ mod tests {
     }
 
     #[test]
-    fn word_boundary_back_inside_word() {
+    fn word_boundary_back_stops_at_word_start() {
         // cursor at "fo|o bar" → Ctrl-W deletes "fo", lands at 0.
         let s = "foo bar";
         assert_eq!(word_boundary_back(s, 2), 0);
     }
 
     #[test]
-    fn word_boundary_back_at_start_noop() {
+    fn word_boundary_back_at_start_returns_zero() {
         let s = "foo";
         assert_eq!(word_boundary_back(s, 0), 0);
     }
 
     #[test]
-    fn word_boundary_back_only_whitespace() {
+    fn word_boundary_back_over_whitespace_returns_zero() {
         // " | " → walks back past all whitespace to 0.
         let s = "   ";
         assert_eq!(word_boundary_back(s, 3), 0);
@@ -101,7 +101,7 @@ mod tests {
     // ── empty_state_text tests ────────────────────────────────────────────
 
     #[test]
-    fn empty_state_no_query() {
+    fn empty_state_without_query_says_no_entries() {
         assert_eq!(empty_state_text(""), "No entries.");
     }
 
@@ -138,7 +138,7 @@ mod tests {
     }
 
     #[test]
-    fn mask_password_single_char() {
+    fn mask_password_masks_single_char() {
         assert_eq!(mask_password(true, "x"), "●");
     }
 }
