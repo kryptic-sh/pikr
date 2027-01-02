@@ -141,7 +141,7 @@ pub enum Payload {
     SetClipboard(String),
     /// Activate a `shell:AppsFolder` item by its app id (AppUserModelID,
     /// known-folder path, or protocol URL) the way Start does. Constructed
-    /// only by the Windows drun collector (`modes/drun_windows.rs`); it must
+    /// only by the Windows drun collector (`modes/drun/windows_impl.rs`); it must
     /// exist on every platform because `execute` and the frecency
     /// `payload_key` match it exhaustively. On non-Windows builds nothing
     /// constructs it, so silence the dead-code lint there.
