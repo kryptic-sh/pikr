@@ -65,18 +65,18 @@ mod tests {
     };
 
     #[test]
-    fn strip_field_code_alone() {
+    fn standalone_field_code_is_stripped() {
         assert_eq!(strip_field_codes("%U"), "");
         assert_eq!(strip_field_codes("%f"), "");
     }
 
     #[test]
-    fn strip_field_code_inline() {
+    fn inline_field_code_is_stripped() {
         assert_eq!(strip_field_codes("--url=%u"), "--url=");
     }
 
     #[test]
-    fn strip_double_percent() {
+    fn double_percent_becomes_single_percent() {
         assert_eq!(strip_field_codes("100%%"), "100%");
     }
 
@@ -118,14 +118,14 @@ mod tests {
     }
 
     #[test]
-    fn parse_simple() {
+    fn simple_command_parses() {
         let (prog, args) = parse_exec("firefox %U").unwrap();
         assert_eq!(prog, "firefox");
         assert!(args.is_empty());
     }
 
     #[test]
-    fn parse_with_arg() {
+    fn command_with_args_parses() {
         let (prog, args) = parse_exec("alacritty -e tmux %f").unwrap();
         assert_eq!(prog, "alacritty");
         assert_eq!(args, vec!["-e".to_string(), "tmux".to_string()]);
@@ -143,7 +143,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_quoted() {
+    fn quoted_argument_parses_as_one_token() {
         let (prog, args) = parse_exec(r#"foo --opt "two words" %u"#).unwrap();
         assert_eq!(prog, "foo");
         assert_eq!(args, vec!["--opt".to_string(), "two words".to_string()]);
