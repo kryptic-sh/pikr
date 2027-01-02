@@ -1,6 +1,5 @@
 //! On-disk cache for Unix drun entries.
 
-use super::Entry;
 use super::desktop_entries::{
     Listed,
     ShowIf,
@@ -67,29 +66,26 @@ struct CachedEntry {
 
 impl From<CachedEntry> for Listed {
     fn from(c: CachedEntry) -> Self {
-        Listed {
-            entry: Entry::exec_with(c.label, c.program, c.args, c.description, c.icon),
+        Self {
+            label: c.label,
+            description: c.description,
+            icon: c.icon,
+            program: c.program,
+            args: c.args,
             show_if: c.show_if,
         }
     }
 }
 
 impl From<&Listed> for CachedEntry {
-    fn from(Listed { entry: e, show_if }: &Listed) -> Self {
-        use super::super::Payload;
-        let (program, args) = match &e.payload {
-            Payload::Exec { program, args } => (program.clone(), args.clone()),
-            // Unreachable today — the unix collector only builds Exec
-            // entries.
-            _ => (String::new(), Vec::new()),
-        };
-        CachedEntry {
-            label: e.label.clone(),
-            description: e.description.clone(),
-            icon: e.icon.clone(),
-            program,
-            args,
-            show_if: show_if.clone(),
+    fn from(l: &Listed) -> Self {
+        Self {
+            label: l.label.clone(),
+            description: l.description.clone(),
+            icon: l.icon.clone(),
+            program: l.program.clone(),
+            args: l.args.clone(),
+            show_if: l.show_if.clone(),
         }
     }
 }
@@ -237,20 +233,16 @@ mod tests {
         tree_mtime,
         write_cache,
     };
-    use crate::modes::{
-        Entry,
-        Payload,
-    };
 
-    /// `entries` as drun lists them, shown everywhere.
-    fn listed(entries: Vec<Entry>) -> Vec<Listed> {
-        entries
-            .into_iter()
-            .map(|entry| Listed {
-                entry,
-                show_if: ShowIf::default(),
-            })
-            .collect()
+    fn plain(label: &str, program: &str) -> Listed {
+        Listed {
+            label: label.to_owned(),
+            description: None,
+            icon: None,
+            program: program.to_owned(),
+            args: Vec::new(),
+            show_if: ShowIf::default(),
+        }
     }
 
     // ── Cache helpers ─────────────────────────────────────────────────────────
@@ -264,50 +256,39 @@ mod tests {
         let locales = vec!["en_US".to_string()];
         let mtime: u64 = 1_700_000_000;
         let entries = vec![
-            Entry::exec_with(
-                "Firefox",
-                "firefox",
-                vec!["-new-window".to_string()],
-                None,
-                None,
-            ),
-            Entry::exec_with(
-                "Alacritty",
-                "alacritty",
-                Vec::new(),
-                Some("Terminal emulator".to_string()),
-                Some("utilities-terminal".to_string()),
-            ),
+            Listed {
+                label: "Firefox".to_owned(),
+                description: None,
+                icon: None,
+                program: "firefox".to_owned(),
+                args: vec!["-new-window".to_string()],
+                show_if: ShowIf::default(),
+            },
+            Listed {
+                label: "Alacritty".to_owned(),
+                description: Some("Terminal emulator".to_string()),
+                icon: Some("utilities-terminal".to_string()),
+                program: "alacritty".to_owned(),
+                args: Vec::new(),
+                show_if: ShowIf::default(),
+            },
         ];
 
-        write_cache(&dirs, &locales, mtime, &listed(entries), &path);
+        write_cache(&dirs, &locales, mtime, &entries, &path);
         assert!(path.exists(), "cache file must be written");
 
         let loaded = load_cache(&dirs, &locales, mtime, &path).expect("cache must hit on same key");
         assert_eq!(loaded.len(), 2);
-        assert_eq!(loaded[0].entry.label, "Firefox");
-        assert_eq!(loaded[0].entry.description, None);
-        assert_eq!(loaded[0].entry.icon, None);
-        match &loaded[0].entry.payload {
-            Payload::Exec { program, args } => {
-                assert_eq!(program, "firefox");
-                assert_eq!(*args, vec!["-new-window".to_string()]);
-            }
-            _ => panic!("expected Exec payload"),
-        }
-        assert_eq!(loaded[1].entry.label, "Alacritty");
-        assert_eq!(
-            loaded[1].entry.description.as_deref(),
-            Some("Terminal emulator")
-        );
-        assert_eq!(loaded[1].entry.icon.as_deref(), Some("utilities-terminal"));
-        match &loaded[1].entry.payload {
-            Payload::Exec { program, args } => {
-                assert_eq!(program, "alacritty");
-                assert!(args.is_empty());
-            }
-            _ => panic!("expected Exec payload"),
-        }
+        assert_eq!(loaded[0].label, "Firefox");
+        assert_eq!(loaded[0].description, None);
+        assert_eq!(loaded[0].icon, None);
+        assert_eq!(loaded[0].program, "firefox");
+        assert_eq!(loaded[0].args, vec!["-new-window".to_string()]);
+        assert_eq!(loaded[1].label, "Alacritty");
+        assert_eq!(loaded[1].description.as_deref(), Some("Terminal emulator"));
+        assert_eq!(loaded[1].icon.as_deref(), Some("utilities-terminal"));
+        assert_eq!(loaded[1].program, "alacritty");
+        assert!(loaded[1].args.is_empty());
     }
 
     #[test]
@@ -323,9 +304,9 @@ mod tests {
 
         let dirs = vec![std::path::PathBuf::from("/usr/share/applications")];
         let locales = vec!["en_US".to_string()];
-        let entries = vec![Entry::exec("TestApp", "testapp")];
+        let entries = vec![plain("TestApp", "testapp")];
 
-        write_cache(&dirs, &locales, 1, &listed(entries), &path);
+        write_cache(&dirs, &locales, 1, &entries, &path);
 
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
         assert_eq!(
@@ -340,13 +321,7 @@ mod tests {
         let path = dir.path().join("drun-cache.toml");
         let dirs = vec![std::path::PathBuf::from("/usr/share/applications")];
         let locales = vec!["en_US".to_string()];
-        write_cache(
-            &dirs,
-            &locales,
-            1,
-            &listed(vec![Entry::exec("TestApp", "testapp")]),
-            &path,
-        );
+        write_cache(&dirs, &locales, 1, &[plain("TestApp", "testapp")], &path);
         let current = std::fs::read_to_string(&path).unwrap();
         let format_line = format!(
             "format = {CACHE_FORMAT}
@@ -379,9 +354,9 @@ mod tests {
 
         let dirs = vec![std::path::PathBuf::from("/usr/share/applications")];
         let locales = vec!["en_US".to_string()];
-        let entries = vec![Entry::exec("TestApp", "testapp")];
+        let entries = vec![plain("TestApp", "testapp")];
 
-        write_cache(&dirs, &locales, 1, &listed(entries), &path);
+        write_cache(&dirs, &locales, 1, &entries, &path);
         assert!(path.exists(), "cache file must be written");
 
         let result = load_cache(&dirs, &locales, 2, &path);
@@ -399,9 +374,9 @@ mod tests {
         let dirs = vec![std::path::PathBuf::from("/usr/share/applications")];
         let locales = vec!["en_US".to_string()];
         let mtime: u64 = 42;
-        let entries = vec![Entry::exec("TestApp", "testapp")];
+        let entries = vec![plain("TestApp", "testapp")];
 
-        write_cache(&dirs, &locales, mtime, &listed(entries), &path);
+        write_cache(&dirs, &locales, mtime, &entries, &path);
 
         // Same mtime and locales, different dirs → miss.
         let other_dirs = vec![std::path::PathBuf::from("/usr/local/share/applications")];

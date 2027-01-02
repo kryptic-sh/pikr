@@ -101,14 +101,24 @@ pub(crate) fn collect_in(
     Ok(listed
         .into_iter()
         .filter(|l| l.show_if.holds(&desktops, path.as_deref()))
-        .map(|l| l.entry)
+        .map(Entry::from)
         .collect())
 }
 
 /// An app drun can list, with the conditions it is shown under.
 pub struct Listed {
-    pub entry: Entry,
+    pub label: String,
+    pub description: Option<String>,
+    pub icon: Option<String>,
+    pub program: String,
+    pub args: Vec<String>,
     pub show_if: ShowIf,
+}
+
+impl From<Listed> for Entry {
+    fn from(l: Listed) -> Self {
+        Self::exec_with(l.label, l.program, l.args, l.description, l.icon)
+    }
 }
 
 /// The keys that decide whether an entry is shown by the session and the
@@ -233,13 +243,23 @@ pub fn entries_from(paths: impl IntoIterator<Item = PathBuf>, locales: &[String]
 
         let icon = de.icon().map(|s| s.to_string());
         let id = de.appid.clone();
-        let entry = Entry::exec_with(label, program, args, description, icon);
         let show_if = ShowIf::of(&de);
-        insert_first(&mut by_id, id, Listed { entry, show_if });
+        insert_first(
+            &mut by_id,
+            id,
+            Listed {
+                label,
+                description,
+                icon,
+                program,
+                args,
+                show_if,
+            },
+        );
     }
 
     let mut listed: Vec<Listed> = by_id.into_values().collect();
-    listed.sort_by_key(|l| l.entry.label.to_lowercase());
+    listed.sort_by_key(|l| l.label.to_lowercase());
     listed
 }
 
@@ -346,7 +366,7 @@ mod tests {
         let paths = freedesktop_desktop_entry::Iter::new([user, system].into_iter());
         let labels: Vec<String> = entries_from(paths, &[])
             .into_iter()
-            .map(|l| l.entry.label)
+            .map(|l| l.label)
             .collect();
         assert_eq!(labels, ["gimp"]);
     }
@@ -433,7 +453,7 @@ mod tests {
         let labels: Vec<String> =
             entries_from(freedesktop_desktop_entry::Iter::new(dirs.into_iter()), &[])
                 .into_iter()
-                .map(|l| l.entry.label)
+                .map(|l| l.label)
                 .collect();
         assert_eq!(labels, ["Flatpak App", "Local App"]);
     }
@@ -471,10 +491,7 @@ mod tests {
         let mtime = tree_mtime(&dirs).expect("tree mtime");
         let loaded = load_cache(&dirs, &current_locales(), mtime, &cache)
             .expect("the cache written by collect_in must load under its own key");
-        let labels: Vec<&str> = loaded
-            .iter()
-            .map(|listed| listed.entry.label.as_str())
-            .collect();
+        let labels: Vec<&str> = loaded.iter().map(|listed| listed.label.as_str()).collect();
         assert_eq!(labels, ["Flatpak App", "Local App"]);
     }
 
@@ -537,7 +554,7 @@ mod tests {
         let labels: Vec<String> =
             entries_from(freedesktop_desktop_entry::Iter::new(dirs.into_iter()), &[])
                 .into_iter()
-                .map(|listed| listed.entry.label)
+                .map(|listed| listed.label)
                 .collect();
         assert_eq!(
             labels,
@@ -639,11 +656,19 @@ mod tests {
         };
         let entries = [
             Listed {
-                entry: Entry::exec("Settings", "settings"),
+                label: "Settings".into(),
+                description: None,
+                icon: None,
+                program: "settings".into(),
+                args: Vec::new(),
                 show_if: show_if.clone(),
             },
             Listed {
-                entry: Entry::exec("Plain", "plain"),
+                label: "Plain".into(),
+                description: None,
+                icon: None,
+                program: "plain".into(),
+                args: Vec::new(),
                 show_if: ShowIf::default(),
             },
         ];

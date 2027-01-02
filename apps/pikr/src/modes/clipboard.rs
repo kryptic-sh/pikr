@@ -90,8 +90,11 @@ mod unix_impl {
         // ExecWait, not Exec: the accept path must observe the script's
         // exit — a missing wl-copy (or a failed decode) otherwise fails
         // silently and the user's selection never reaches the clipboard.
-        Entry::exec_wait(preview_label(&preview), "sh")
-            .with_args(vec!["-c".to_string(), copy_script(id)])
+        Entry::exec_wait(
+            preview_label(&preview),
+            "sh",
+            vec!["-c".to_string(), copy_script(id)],
+        )
     }
 
     /// The `sh` script that puts history item `id` on the clipboard: decoded

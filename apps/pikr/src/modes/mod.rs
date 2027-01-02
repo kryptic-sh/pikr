@@ -62,10 +62,7 @@ impl Entry {
         }
     }
 
-    /// Exec entry with every field supplied up front — the unix drun
-    /// construction sites (collect and cache restore) all followed
-    /// `exec(...).with_args(...)` with the same conditional description/icon
-    /// dance; this collapses it to one call.
+    /// Exec entry with every field supplied up front.
     pub fn exec_with(
         label: impl Into<String>,
         program: impl Into<String>,
@@ -86,35 +83,27 @@ impl Entry {
 
     /// `ExecWait` twin of [`Entry::exec`] — a must-succeed short pipeline
     /// (the clipboard's `cliphist decode | wl-copy`) whose exit status the
-    /// accept path must observe. Args are supplied via [`Entry::with_args`].
+    /// accept path must observe.
     /// Unix-only in practice: nothing on Windows calls it (see the `ExecWait`
     /// variant's note), so silence the dead-code lint there.
     #[cfg_attr(
         windows,
         allow(dead_code, reason = "only constructed by Unix clipboard mode")
     )]
-    pub fn exec_wait(label: impl Into<String>, program: impl Into<String>) -> Self {
+    pub fn exec_wait(
+        label: impl Into<String>,
+        program: impl Into<String>,
+        args: Vec<String>,
+    ) -> Self {
         Self {
             label: label.into(),
             description: None,
             icon: None,
             payload: Payload::ExecWait {
                 program: program.into(),
-                args: Vec::new(),
+                args,
             },
         }
-    }
-
-    #[cfg_attr(
-        windows,
-        allow(dead_code, reason = "only called by Unix clipboard mode")
-    )]
-    pub fn with_args(mut self, args: Vec<String>) -> Self {
-        match &mut self.payload {
-            Payload::Exec { args: a, .. } | Payload::ExecWait { args: a, .. } => *a = args,
-            _ => {}
-        }
-        self
     }
 }
 
