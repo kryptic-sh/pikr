@@ -35,11 +35,11 @@ fn require_piped_stdin() -> Result<()> {
 
 /// The most stdin dmenu reads. A producer that writes more is an error, not
 /// a picker that holds gigabytes in memory.
-pub const MAX_STDIN_BYTES: u64 = 256 * 1024 * 1024;
+pub const STDIN_MAX_BYTES: u64 = 256 * 1024 * 1024;
 
-/// One entry per non-empty line, from at most [`MAX_STDIN_BYTES`].
+/// One entry per non-empty line, from at most [`STDIN_MAX_BYTES`].
 pub(crate) fn read_entries(reader: impl BufRead) -> io::Result<Vec<Entry>> {
-    read_entries_capped(reader, MAX_STDIN_BYTES)
+    read_entries_capped(reader, STDIN_MAX_BYTES)
 }
 
 /// [`read_entries`] with the cap given: more than `max_bytes` of input is an

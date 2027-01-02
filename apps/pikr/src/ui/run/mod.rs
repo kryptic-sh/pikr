@@ -78,7 +78,7 @@ const BLINK: Duration = crcbl_ui::console::CARET_BLINK;
 const LOADING_POLL: Duration = Duration::from_millis(50);
 /// How long to wait for the window system after an out-of-date swapchain
 /// before drawing again: a new size is usually on its way.
-const PRESENT_RETRY: Duration = Duration::from_millis(16);
+const PRESENT_RETRY_DELAY: Duration = Duration::from_millis(16);
 /// How long the keyboard focus may be gone before pikr takes the loss as a
 /// cancel. A window system can take the focus away and hand it straight back:
 /// sway 1.9 sends a leave and an enter, in the same batch as the key, when
@@ -523,7 +523,7 @@ impl<'a> Window<'a> {
         } else {
             // Out of date and reconfigured. Retrying at once would
             // spin while it stays out of date (a window with no size).
-            self.shell.wait_events(Some(PRESENT_RETRY));
+            self.shell.wait_events(Some(PRESENT_RETRY_DELAY));
         }
         Ok(true)
     }

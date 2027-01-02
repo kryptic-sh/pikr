@@ -45,7 +45,7 @@ pub use rates::{
 /// limit is what keeps it off the end of the stack; this only bounds the
 /// work a pasted wall of text costs on every keystroke. Expressions over the
 /// cap are rejected the way a parse error is (no result row).
-const MAX_EXPR_LEN: usize = 4096;
+const EXPR_MAX_CHARS: usize = 4096;
 
 #[derive(Default)]
 pub struct Calc {
@@ -86,15 +86,15 @@ pub struct Answer {
 /// ([`parser::MAX_DEPTH`] levels at most), and the UI thread's own stack is
 /// 1 MB on Windows, so evaluation gets a thread of its own; the memory is
 /// only reserved, and touched as deep as an expression goes.
-const EVAL_STACK: usize = 16 * 1024 * 1024;
+const EVAL_STACK_BYTES: usize = 16 * 1024 * 1024;
 
-/// Runs `f` on a thread with [`EVAL_STACK`] of stack, or `None` when no
+/// Runs `f` on a thread with [`EVAL_STACK_BYTES`] of stack, or `None` when no
 /// thread can be started.
 fn on_eval_stack<T: Send>(f: impl FnOnce() -> Option<T> + Send) -> Option<T> {
     std::thread::scope(|scope| {
         std::thread::Builder::new()
             .name("pikr-calc".into())
-            .stack_size(EVAL_STACK)
+            .stack_size(EVAL_STACK_BYTES)
             .spawn_scoped(scope, f)
             .ok()?
             .join()
@@ -111,7 +111,7 @@ pub fn eval(expr: &str, separators: Separators, rates: &Rates) -> Option<Answer>
 /// [`eval`] on the current thread's stack.
 fn eval_here(expr: &str, separators: Separators, rates: &Rates) -> Option<Answer> {
     let trimmed = expr.trim();
-    if trimmed.is_empty() || trimmed.chars().count() > MAX_EXPR_LEN {
+    if trimmed.is_empty() || trimmed.chars().count() > EXPR_MAX_CHARS {
         return None;
     }
     let tokens = lexer::tokens(trimmed, separators)?;
@@ -418,19 +418,19 @@ mod tests {
 
     #[test]
     fn over_cap_expression_rejected() {
-        let long = format!("1{}", " + 1".repeat(MAX_EXPR_LEN / 4));
-        assert!(long.chars().count() > MAX_EXPR_LEN);
+        let long = format!("1{}", " + 1".repeat(EXPR_MAX_CHARS / 4));
+        assert!(long.chars().count() > EXPR_MAX_CHARS);
         assert_eq!(out(&long), None);
         // Whitespace padding does not trip the cap: it counts the trimmed
         // expression.
-        let padded = format!("{}1", " ".repeat(MAX_EXPR_LEN + 1));
+        let padded = format!("{}1", " ".repeat(EXPR_MAX_CHARS + 1));
         assert_eq!(out(&padded).as_deref(), Some("1"));
     }
 
     #[test]
     fn at_cap_expression_still_evaluates() {
-        let expr: String = format!("1{}", " + 1".repeat((MAX_EXPR_LEN - 1) / 4));
-        assert!(expr.chars().count() <= MAX_EXPR_LEN);
+        let expr: String = format!("1{}", " + 1".repeat((EXPR_MAX_CHARS - 1) / 4));
+        assert!(expr.chars().count() <= EXPR_MAX_CHARS);
         assert_eq!(out(&expr).as_deref(), Some("1024"));
     }
 

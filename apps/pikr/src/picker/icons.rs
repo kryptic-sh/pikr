@@ -67,7 +67,7 @@ const ICON_LIMITS: Limits = Limits {
 /// [`ICON_LIMITS`]: an `Icon=` naming a disc image must not be loaded whole.
 /// Far above any real icon (the largest on a desktop with Adwaita, Breeze
 /// and Papirus is under 3 MB, cursors and resource bundles aside).
-const MAX_ICON_FILE_BYTES: u64 = 16 * 1024 * 1024;
+const ICON_FILE_MAX_BYTES: u64 = 16 * 1024 * 1024;
 
 /// One decoded file, at one size, as it was when read.
 struct Decoded {
@@ -130,7 +130,7 @@ impl IconCache {
         {
             return cached.image.clone();
         }
-        let image = read_capped(path, MAX_ICON_FILE_BYTES)
+        let image = read_capped(path, ICON_FILE_MAX_BYTES)
             .map_err(|e| e.to_string())
             .and_then(|bytes| decode(&bytes, size).map_err(|e| e.to_string()))
             .inspect_err(|e| tracing::debug!(path = %path.display(), "icon not drawn: {e}"))

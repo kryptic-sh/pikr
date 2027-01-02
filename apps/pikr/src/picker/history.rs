@@ -3,7 +3,7 @@
 //! `Ctrl-P` (HistoryPrev) walks backwards into the history; `Ctrl-N`
 //! (HistoryNext) walks forward and eventually restores the live draft the
 //! user was typing before they started recalling. Push happens on Accept;
-//! duplicates are deduped (newer occurrence wins), capped at [`HISTORY_CAP`]
+//! duplicates are deduped (newer occurrence wins), capped at [`HISTORY_CAPACITY`]
 //! per mode.
 //!
 //! Stored as `history.toml` in pikr's state dir (see
@@ -23,7 +23,7 @@ use crate::cli::Mode as CliMode;
 /// Max entries kept per mode. Older entries fall off the bottom as new ones
 /// are pushed. 100 is generous for a launcher (bash defaults to 500 in a
 /// shell but launcher queries are shorter-lived).
-const HISTORY_CAP: usize = 100;
+const HISTORY_CAPACITY: usize = 100;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct History {
@@ -84,7 +84,7 @@ impl History {
 
     /// Push `query` to the front of `mode`'s history. Empty / whitespace-only
     /// queries are ignored. Dedupes existing occurrences (the new push wins),
-    /// truncates to [`HISTORY_CAP`].
+    /// truncates to [`HISTORY_CAPACITY`].
     pub fn push(&mut self, mode: CliMode, query: &str) {
         let q = query.trim();
         if q.is_empty() {
@@ -94,8 +94,8 @@ impl History {
         let list = self.modes.entry(mode.key()).or_default();
         list.retain(|h| h != q);
         list.insert(0, q.to_string());
-        if list.len() > HISTORY_CAP {
-            list.truncate(HISTORY_CAP);
+        if list.len() > HISTORY_CAPACITY {
+            list.truncate(HISTORY_CAPACITY);
         }
     }
 
@@ -163,7 +163,7 @@ mod tests {
     fn saves_at_the_same_moment_lose_nothing() {
         const SAVERS: usize = 8;
         const ROUNDS: usize = 12;
-        const _: () = assert!(SAVERS * ROUNDS <= HISTORY_CAP);
+        const _: () = assert!(SAVERS * ROUNDS <= HISTORY_CAPACITY);
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("history.toml");
         std::thread::scope(|s| {
@@ -226,12 +226,12 @@ mod tests {
     #[test]
     fn push_caps_at_history_cap() {
         let mut h = History::default();
-        for i in 0..(HISTORY_CAP + 25) {
+        for i in 0..(HISTORY_CAPACITY + 25) {
             h.push(CliMode::Drun, &format!("q{i}"));
         }
-        assert_eq!(h.len(CliMode::Drun), HISTORY_CAP);
+        assert_eq!(h.len(CliMode::Drun), HISTORY_CAPACITY);
         // The latest push must still be at the front.
-        let expected = format!("q{}", HISTORY_CAP + 24);
+        let expected = format!("q{}", HISTORY_CAPACITY + 24);
         assert_eq!(h.get(CliMode::Drun, 0), Some(expected.as_str()));
     }
 

@@ -51,7 +51,7 @@ const COINGECKO_MAX_AGE: Duration = Duration::from_secs(15 * 60);
 const FETCH_TIMEOUT_SECS: &str = "15";
 
 /// The most bytes a rates response is read to; both are a few KB.
-const MAX_RESPONSE: u64 = 1024 * 1024;
+const RESPONSE_MAX_BYTES: u64 = 1024 * 1024;
 
 /// Currencies whose amounts have no minor unit (ISO 4217 exponent 0), shown
 /// without decimals.
@@ -368,7 +368,7 @@ fn fetch(url: &str) -> anyhow::Result<String> {
         .stdout
         .take()
         .ok_or_else(|| anyhow::anyhow!("no stdout from curl"))?
-        .take(MAX_RESPONSE)
+        .take(RESPONSE_MAX_BYTES)
         .read_to_string(&mut body)?;
     let status = child.wait()?;
     anyhow::ensure!(status.success(), "curl exited with {status}");

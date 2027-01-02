@@ -17,10 +17,10 @@ use anyhow::Result;
 #[derive(Default)]
 pub struct Clipboard;
 
-const PREVIEW_MAX: usize = 80;
+const PREVIEW_MAX_CHARS: usize = 80;
 
 fn preview_label(text: &str) -> String {
-    match text.char_indices().nth(PREVIEW_MAX) {
+    match text.char_indices().nth(PREVIEW_MAX_CHARS) {
         Some((boundary, _)) => format!("{}…", &text[..boundary]),
         None => text.to_string(),
     }
@@ -258,7 +258,7 @@ mod windows_impl {
 
 #[cfg(all(test, unix))]
 mod tests {
-    use super::PREVIEW_MAX;
+    use super::PREVIEW_MAX_CHARS;
     use super::unix_impl::{
         copy_script,
         make_entry,
@@ -339,7 +339,7 @@ mod tests {
         let (id, preview) = parse_line(&format!("1\t{long}")).unwrap();
         let entry = make_entry(id, preview);
         assert!(
-            entry.label.len() <= PREVIEW_MAX + 3,
+            entry.label.len() <= PREVIEW_MAX_CHARS + 3,
             "label too long: {}",
             entry.label.len()
         );
@@ -348,11 +348,14 @@ mod tests {
 
     #[test]
     fn unicode_preview_truncates_on_character_boundary() {
-        let preview = format!("{}éz", "a".repeat(PREVIEW_MAX - 1));
+        let preview = format!("{}éz", "a".repeat(PREVIEW_MAX_CHARS - 1));
         let entry = make_entry(42, preview);
 
-        assert_eq!(entry.label, format!("{}é…", "a".repeat(PREVIEW_MAX - 1)));
-        assert_eq!(entry.label.chars().count(), PREVIEW_MAX + 1);
+        assert_eq!(
+            entry.label,
+            format!("{}é…", "a".repeat(PREVIEW_MAX_CHARS - 1))
+        );
+        assert_eq!(entry.label.chars().count(), PREVIEW_MAX_CHARS + 1);
         match entry.payload {
             Payload::ExecWait { program, args } => {
                 assert_eq!(program, "sh");

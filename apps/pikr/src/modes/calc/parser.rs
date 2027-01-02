@@ -41,7 +41,7 @@ use super::value::Value;
 /// How deep parentheses, function calls and prefix operators may nest. The
 /// parser recurses several frames per level (about 20 KB of stack each in a
 /// debug build), so evaluation runs on a stack of its own
-/// ([`super::EVAL_STACK`]); the test
+/// ([`super::EVAL_STACK_BYTES`]); the test
 /// `deep_nesting_is_refused_not_a_stack_overflow` evaluates an input this
 /// deep. No real expression nests this far.
 pub const MAX_DEPTH: usize = 256;

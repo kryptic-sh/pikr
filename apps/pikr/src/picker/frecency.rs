@@ -45,7 +45,7 @@ const BONUS_SCALE: f64 = 80.0;
 /// ranking are dropped first anyway (see [`Usage::prune`]); this bounds a
 /// burst of distinct accepts within that window, such as a clipboard history
 /// piped through dmenu.
-const USAGE_CAP: usize = 1000;
+const USAGE_CAPACITY: usize = 1000;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct UsageEntry {
@@ -125,12 +125,12 @@ impl Usage {
 
     /// Drops the entries whose bonus at `now_secs` rounds to nothing, which
     /// can no longer change a ranking (a single accept fades out within a few
-    /// [`HALF_LIFE`]s), then, in a mode with more than [`USAGE_CAP`] left, the
+    /// [`HALF_LIFE`]s), then, in a mode with more than [`USAGE_CAPACITY`] left, the
     /// lowest-scoring ones.
     fn prune(&mut self, now_secs: i64) {
         for entries in self.modes.values_mut() {
             entries.retain(|_, entry| score_bonus(entry, now_secs) > 0);
-            if entries.len() > USAGE_CAP {
+            if entries.len() > USAGE_CAPACITY {
                 let mut ranked: Vec<(u16, i64, String)> = entries
                     .iter()
                     .map(|(key, entry)| {
@@ -140,7 +140,7 @@ impl Usage {
                 ranked.sort_unstable_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
                 let kept: std::collections::HashSet<String> = ranked
                     .into_iter()
-                    .take(USAGE_CAP)
+                    .take(USAGE_CAPACITY)
                     .map(|(_, _, key)| key)
                     .collect();
                 entries.retain(|key, _| kept.contains(key));
@@ -468,7 +468,7 @@ mod tests {
         let now = now_secs();
         let mut usage = Usage::default();
         let dmenu = usage.modes.entry("dmenu".into()).or_default();
-        for i in 0..USAGE_CAP + 5 {
+        for i in 0..USAGE_CAPACITY + 5 {
             // Older entries score lower.
             dmenu.insert(
                 format!("k{i}"),
@@ -480,9 +480,9 @@ mod tests {
         }
         usage.prune(now);
         let dmenu = &usage.modes["dmenu"];
-        assert_eq!(dmenu.len(), USAGE_CAP);
+        assert_eq!(dmenu.len(), USAGE_CAPACITY);
         assert!(dmenu.contains_key("k0"));
-        assert!(!dmenu.contains_key(&format!("k{}", USAGE_CAP + 4)));
+        assert!(!dmenu.contains_key(&format!("k{}", USAGE_CAPACITY + 4)));
     }
 
     #[test]
