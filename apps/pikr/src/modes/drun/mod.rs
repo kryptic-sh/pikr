@@ -14,6 +14,8 @@ use super::{
 use anyhow::Result;
 
 #[cfg(unix)]
+mod entry_cache;
+#[cfg(unix)]
 mod exec_line;
 #[cfg(unix)]
 mod unix_impl;

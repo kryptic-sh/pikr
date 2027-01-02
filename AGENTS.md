@@ -101,8 +101,8 @@ scratch `XDG_CACHE_HOME`, `XDG_STATE_HOME`, and `XDG_CONFIG_HOME` directories.
   are `Command::new(program).args(args)`; the only two script strings are
   clipboard's `copy_script` (`id` parsed as `u64`) and ssh's pwsh and cmd arms.
   Keep it that way.
-- `drun::load_cache` trusts a cache hit once the dirs, locales and mtime key
-  match. Don't widen that trust.
+- `drun::entry_cache::load_cache` trusts a cache hit once the dirs, locales and
+  mtime key match. Don't widen that trust.
 - History, frecency, the drun caches, the GPU choice and the font lookup are
   written through `state_file::write_private_state`, which keeps the
   write-temp/fsync/rename/dir-fsync ordering.
