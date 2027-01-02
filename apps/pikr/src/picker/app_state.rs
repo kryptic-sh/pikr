@@ -67,7 +67,79 @@ pub struct AppState {
     pub kb_custom: Vec<crate::picker::keyspec::KbCustom>,
 }
 
+/// Inputs for [`AppState::new`] beyond the mode and initial entries.
+pub struct AppStateOptions {
+    pub picker: PickerState,
+    pub prompt: String,
+    pub max_results: usize,
+    pub case_sensitive: bool,
+    pub password: bool,
+    pub rows: usize,
+    pub usage: crate::picker::frecency::Usage,
+    pub history: crate::picker::history::History,
+    pub calc_separators: crate::modes::calc::Separators,
+    pub calc_rates: crate::modes::calc::Rates,
+    pub kb_custom: Vec<crate::picker::keyspec::KbCustom>,
+}
+
+impl Default for AppStateOptions {
+    fn default() -> Self {
+        Self {
+            picker: PickerState::new(),
+            prompt: String::new(),
+            max_results: 256,
+            case_sensitive: false,
+            password: false,
+            rows: crate::ui::view::VISIBLE_ROWS,
+            usage: Default::default(),
+            history: Default::default(),
+            calc_separators: Default::default(),
+            calc_rates: Default::default(),
+            kb_custom: Vec::new(),
+        }
+    }
+}
+
 impl AppState {
+    /// Build the picker's state for `cli_mode` and its initial `entries`,
+    /// deriving match/usage keys, `:dmenu` fallback entries, and calc
+    /// history results.
+    pub fn new(cli_mode: CliMode, entries: Vec<Arc<Entry>>, opts: AppStateOptions) -> Self {
+        let dmenu_entries = if cli_mode == CliMode::Dmenu {
+            entries.clone()
+        } else {
+            Vec::new()
+        };
+        let calc_history = opts.history.list(CliMode::Calc);
+        let calc_results = if calc_history.is_empty() {
+            HashMap::new()
+        } else {
+            crate::modes::calc::precompute(calc_history, opts.calc_separators, &opts.calc_rates)
+        };
+        Self {
+            picker: opts.picker,
+            usage_keys: crate::picker::frecency::entry_keys(&entries),
+            match_keys: crate::picker::matcher::match_keys(&entries),
+            entries,
+            dmenu_entries,
+            matches: Vec::new(),
+            g_pending: false,
+            cli_mode,
+            prompt: opts.prompt,
+            max_results: opts.max_results,
+            matcher: Matcher::with_case_sensitive(opts.case_sensitive),
+            password: opts.password,
+            rows: opts.rows,
+            usage: opts.usage,
+            history: opts.history,
+            calc_results,
+            calc_separators: opts.calc_separators,
+            calc_rates: opts.calc_rates,
+            calc_live_row: false,
+            kb_custom: opts.kb_custom,
+        }
+    }
+
     /// Whether there is a list of rows: `-P` and `--lines 0` are bare
     /// prompts, where Enter prints what was typed.
     pub fn lists_rows(&self) -> bool {
@@ -178,33 +250,14 @@ pub(crate) mod tests {
     /// driving `rerank` without a window.
     pub(crate) fn app_state(cli_mode: CliMode, labels: &[&str], password: bool) -> AppState {
         let entries: Vec<Arc<Entry>> = labels.iter().map(|l| Arc::new(Entry::stdout(*l))).collect();
-        let dmenu_entries = if cli_mode == CliMode::Dmenu {
-            entries.clone()
-        } else {
-            Vec::new()
-        };
-        AppState {
-            picker: crate::picker::state::PickerState::new(),
-            usage_keys: crate::picker::frecency::entry_keys(&entries),
-            match_keys: crate::picker::matcher::match_keys(&entries),
-            entries,
-            dmenu_entries,
-            matches: Vec::new(),
-            g_pending: false,
+        AppState::new(
             cli_mode,
-            prompt: String::new(),
-            max_results: 256,
-            matcher: crate::picker::matcher::Matcher::new(),
-            password,
-            rows: crate::ui::view::VISIBLE_ROWS,
-            usage: Default::default(),
-            history: Default::default(),
-            calc_results: Default::default(),
-            calc_separators: Default::default(),
-            calc_rates: Default::default(),
-            calc_live_row: false,
-            kb_custom: Vec::new(),
-        }
+            entries,
+            AppStateOptions {
+                password,
+                ..Default::default()
+            },
+        )
     }
 
     fn ranked_with_query(mut state: AppState, query: &str) -> AppState {

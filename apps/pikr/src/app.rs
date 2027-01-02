@@ -1,6 +1,9 @@
 //! App wiring — turns CLI + config into a running picker window.
 
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    mpsc,
+};
 use std::time::Instant;
 
 use crate::cli::{
@@ -9,7 +12,10 @@ use crate::cli::{
 };
 use crate::config::Config;
 use crate::modes;
-use crate::picker::app_state::AppState;
+use crate::picker::app_state::{
+    AppState,
+    AppStateOptions,
+};
 use crate::picker::session::Session;
 use crate::picker::state::PickerState;
 use crate::ui::run::{
@@ -27,7 +33,13 @@ use anyhow::Result;
 /// The window width when `--width` doesn't set one.
 const DEFAULT_WIDTH: u32 = 720;
 
-pub fn run(cli: Cli, startup_started: Instant) -> Result<()> {
+struct CollectedEntries {
+    entries: Vec<Arc<modes::Entry>>,
+    pending: Option<mpsc::Receiver<modes::dmenu::LoadedEntries>>,
+    redraws: Option<mpsc::Receiver<()>>,
+}
+
+pub fn run(mut cli: Cli, startup_started: Instant) -> Result<()> {
     let phase_started = Instant::now();
     let cfg = Config::load(cli.config.as_deref())?;
     tracing::debug!(
@@ -37,21 +49,15 @@ pub fn run(cli: Cli, startup_started: Instant) -> Result<()> {
     );
     tracing::debug!(?cfg, "config loaded");
 
-    let width = f64::from(cli.width.unwrap_or(DEFAULT_WIDTH));
-    let spec = |height| WindowSpec {
-        width,
-        height,
-        stylesheet: crate::ui::theme_css::stylesheet_source(&cfg.theme),
-        font_family: cfg.theme.font.clone(),
-        font_size: cfg.theme.font_size,
-        icon_theme: cfg.theme.icon_theme.clone(),
-    };
-
     // ── Message modal path ─────────────────────────────────────────────────
     // When --message is given we skip all picker logic and render a simple
     // non-interactive overlay. Esc dismisses it.
-    if let Some(msg) = cli.message.clone() {
-        return crate::ui::run::run(spec(MESSAGE_HEIGHT), Content::Message(msg), startup_started);
+    if let Some(msg) = cli.message.take() {
+        return crate::ui::run::run(
+            window_spec(cli.width, MESSAGE_HEIGHT, &cfg),
+            Content::Message(msg),
+            startup_started,
+        );
     }
 
     // ── Normal picker path ─────────────────────────────────────────────────
@@ -67,17 +73,43 @@ pub fn run(cli: Cli, startup_started: Instant) -> Result<()> {
     let calc_separators =
         crate::modes::calc::separators(cfg.calc.decimal_separator, cfg.calc.thousands_separator);
 
+    let loading = cli.loading.take();
+    let collected = collect_entries(
+        chosen_mode,
+        loading.as_deref(),
+        cli.bare_prompt(),
+        startup_started,
+    )?;
+    let width = cli.width;
+    let app = build_app_state(cli, &cfg, chosen_mode, collected.entries, calc_separators);
+    let (height, content) = picker_content(
+        app,
+        loading,
+        collected.pending,
+        collected.redraws,
+        startup_started,
+    );
+
+    crate::ui::run::run(window_spec(width, height, &cfg), content, startup_started)
+}
+
+fn collect_entries(
+    chosen_mode: Mode,
+    loading: Option<&str>,
+    bare_prompt: bool,
+    startup_started: Instant,
+) -> Result<CollectedEntries> {
     let mut mode = modes::build(chosen_mode);
 
     let phase_started = Instant::now();
     // --loading: open now, read stdin on a thread; rows arrive later.
-    let pending = match (&cli.loading, chosen_mode) {
+    let pending = match (loading, chosen_mode) {
         // `Cli::validate` refuses --loading with -P.
         (Some(_), Mode::Dmenu) => Some(modes::dmenu::read_stdin_in_background()?),
         _ => None,
     };
     // -P and --lines 0 are bare prompts: no rows, and stdin is left unread.
-    let entries: Vec<Arc<modes::Entry>> = if pending.is_some() || cli.bare_prompt() {
+    let entries: Vec<Arc<modes::Entry>> = if pending.is_some() || bare_prompt {
         Vec::new()
     } else {
         mode.collect()?.into_iter().map(Arc::new).collect()
@@ -90,6 +122,20 @@ pub fn run(cli: Cli, startup_started: Instant) -> Result<()> {
         "startup entries collected"
     );
 
+    Ok(CollectedEntries {
+        entries,
+        pending,
+        redraws,
+    })
+}
+
+fn build_app_state(
+    cli: Cli,
+    cfg: &Config,
+    chosen_mode: Mode,
+    entries: Vec<Arc<modes::Entry>>,
+    calc_separators: modes::calc::Separators,
+) -> AppState {
     let mut picker = PickerState::new();
     picker.vim_mode = cli.mode;
 
@@ -100,63 +146,66 @@ pub fn run(cli: Cli, startup_started: Instant) -> Result<()> {
         picker.query_cursor = text.chars().count();
     }
 
-    let history = crate::picker::history::History::load();
     let calc_rates = if chosen_mode == Mode::Calc {
         crate::modes::calc::load_rates()
     } else {
         crate::modes::calc::Rates::default()
     };
-    let calc_results = crate::modes::calc::precompute(
-        history.list(crate::cli::Mode::Calc),
-        calc_separators,
-        &calc_rates,
-    );
-    let dmenu_entries = if chosen_mode == Mode::Dmenu {
-        entries.clone()
-    } else {
-        Vec::new()
-    };
-    let app = AppState {
-        picker,
-        usage_keys: crate::picker::frecency::entry_keys(&entries),
-        match_keys: crate::picker::matcher::match_keys(&entries),
+
+    AppState::new(
+        chosen_mode,
         entries,
-        dmenu_entries,
-        matches: Vec::new(),
-        g_pending: false,
-        cli_mode: chosen_mode,
-        prompt: cli.prompt.unwrap_or_default(),
-        max_results: cfg.max_results,
-        matcher: crate::picker::matcher::Matcher::with_case_sensitive(cfg.case_sensitive),
-        password: cli.password,
-        rows: cli.lines.unwrap_or(VISIBLE_ROWS),
-        usage: crate::picker::frecency::Usage::load(),
-        history,
-        calc_results,
-        calc_separators,
-        calc_rates,
-        calc_live_row: false,
-        kb_custom: cli.kb_custom,
-    };
+        AppStateOptions {
+            picker,
+            prompt: cli.prompt.unwrap_or_default(),
+            max_results: cfg.max_results,
+            case_sensitive: cfg.case_sensitive,
+            password: cli.password,
+            rows: cli.lines.unwrap_or(VISIBLE_ROWS),
+            usage: crate::picker::frecency::Usage::load(),
+            history: crate::picker::history::History::load(),
+            calc_separators,
+            calc_rates,
+            kb_custom: cli.kb_custom,
+        },
+    )
+}
+
+fn picker_content(
+    app: AppState,
+    loading: Option<String>,
+    pending: Option<mpsc::Receiver<modes::dmenu::LoadedEntries>>,
+    redraws: Option<mpsc::Receiver<()>>,
+    startup_started: Instant,
+) -> (f64, Content) {
     let height = if app.password {
         password_window_height()
     } else {
         window_height(app.rows)
     };
-    let loading = pending.as_ref().and(cli.loading);
+    let loading = pending.as_ref().and(loading);
     let session = Session::new(app, loading);
     tracing::debug!(
         elapsed_us = startup_started.elapsed().as_micros(),
         "startup state ranked"
     );
-
-    crate::ui::run::run(
-        spec(height),
+    (
+        height,
         Content::Picker {
             session: Box::new(session),
             pending,
             redraws,
         },
-        startup_started,
     )
+}
+
+fn window_spec(width: Option<u32>, height: f64, cfg: &Config) -> WindowSpec {
+    WindowSpec {
+        width: f64::from(width.unwrap_or(DEFAULT_WIDTH)),
+        height,
+        stylesheet: crate::ui::theme_css::stylesheet_source(&cfg.theme),
+        font_family: cfg.theme.font.clone(),
+        font_size: cfg.theme.font_size,
+        icon_theme: cfg.theme.icon_theme.clone(),
+    }
 }
