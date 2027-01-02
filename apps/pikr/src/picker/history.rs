@@ -224,7 +224,7 @@ mod tests {
     }
 
     #[test]
-    fn push_caps_at_history_cap() {
+    fn push_caps_at_history_capacity() {
         let mut h = History::default();
         for i in 0..(HISTORY_CAPACITY + 25) {
             h.push(ModeKind::Drun, &format!("q{i}"));
@@ -252,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn serialize_roundtrip() {
+    fn history_round_trips_through_toml() {
         let mut h = History::default();
         h.push(ModeKind::Emoji, "smile");
         h.push(ModeKind::Emoji, "heart");
