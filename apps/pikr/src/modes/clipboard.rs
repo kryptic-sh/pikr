@@ -267,7 +267,7 @@ mod tests {
     use crate::modes::Payload;
 
     #[test]
-    fn parse_cliphist_line() {
+    fn cliphist_line_parses_id_and_preview() {
         let e1 = parse_line("42\thello world").unwrap();
         assert_eq!(e1.0, 42);
         assert_eq!(e1.1, "hello world");
@@ -278,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn entry_payload_args() {
+    fn entry_payload_runs_cliphist_decode_into_wl_copy() {
         let (id, preview) = parse_line("42\thello world").unwrap();
         let entry = make_entry(id, preview);
         match &entry.payload {
