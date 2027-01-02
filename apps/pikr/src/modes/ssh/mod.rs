@@ -2,6 +2,7 @@
 //! on Unix), following their `Include`s, and the hosts in `known_hosts`.
 
 mod glob;
+mod known_hosts;
 
 use super::{
     Entry,
@@ -9,6 +10,11 @@ use super::{
 };
 use anyhow::Result;
 use glob::glob_paths;
+use known_hosts::{
+    known_host_entry,
+    known_hosts,
+    known_hosts_paths,
+};
 use std::fmt::Write as _;
 use std::path::{
     Path,
@@ -99,72 +105,6 @@ fn config_paths() -> Vec<(PathBuf, PathBuf)> {
         PathBuf::from("/etc/ssh"),
     ));
     paths
-}
-
-/// The known-hosts files ssh reads by default: the user's
-/// `UserKnownHostsFile` and, on Unix, the system's `GlobalKnownHostsFile`.
-fn known_hosts_paths() -> Vec<PathBuf> {
-    let mut paths = Vec::new();
-    if let Some(home) = home_dir() {
-        paths.push(home.join(".ssh").join("known_hosts"));
-    }
-    #[cfg(unix)]
-    paths.push(PathBuf::from("/etc/ssh/ssh_known_hosts"));
-    paths
-}
-
-/// One host a known_hosts file names, with its port when not ssh's default.
-#[derive(Debug, PartialEq, Eq)]
-struct KnownHost {
-    host: String,
-    port: Option<u16>,
-}
-
-/// The hosts in a known_hosts file (sshd(8) "SSH_KNOWN_HOSTS FILE FORMAT"):
-/// each line's comma-separated first field, `[host]:port` read as a host on
-/// that port. Not listed: hashed entries (`|1|…`, which only ssh can match),
-/// `@cert-authority` and `@revoked` lines, wildcard and negated patterns,
-/// and a name starting with `-`, which ssh never writes and would read as an
-/// option.
-fn known_hosts(text: &str) -> Vec<KnownHost> {
-    text.lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with('@'))
-        .filter_map(|line| line.split_whitespace().next())
-        .filter(|field| !field.starts_with('|'))
-        .flat_map(|field| field.split(','))
-        .filter_map(|name| {
-            let known = match name.strip_prefix('[') {
-                Some(bracketed) => {
-                    let (host, port) = bracketed.split_once("]:")?;
-                    KnownHost {
-                        host: host.to_owned(),
-                        port: Some(port.parse().ok()?),
-                    }
-                }
-                None => KnownHost {
-                    host: name.to_owned(),
-                    port: None,
-                },
-            };
-            let bad = known.host.is_empty()
-                || known.host.starts_with(['!', '-'])
-                || known.host.contains(['*', '?']);
-            (!bad).then_some(known)
-        })
-        .collect()
-}
-
-/// The row for a known host: `host`, or `host:port` run as `ssh -p PORT host`.
-fn known_host_entry(known: KnownHost, terminal: &Terminal) -> Entry {
-    match known.port {
-        Some(port) => {
-            let label = format!("{}:{port}", known.host);
-            let ssh = ["-p".to_owned(), port.to_string(), known.host];
-            ssh_entry(label, &ssh, None, terminal)
-        }
-        None => ssh_entry(known.host.clone(), &[known.host], None, terminal),
-    }
 }
 
 /// How deep `Include`s may nest: OpenSSH's own limit (`READCONF_MAX_DEPTH`),
@@ -297,7 +237,7 @@ fn config_words(value: &str) -> Vec<String> {
 /// Portable home-directory lookup.
 /// - Unix: `$HOME`, falling back to `dirs::home_dir()`.
 /// - Windows: `%USERPROFILE%`, falling back to `dirs::home_dir()`.
-fn home_dir() -> Option<PathBuf> {
+pub(super) fn home_dir() -> Option<PathBuf> {
     #[cfg(unix)]
     {
         std::env::var_os("HOME")
@@ -441,7 +381,7 @@ fn make_entry(
 }
 
 /// A row labelled `label` that opens `terminal` running `ssh` with `ssh_args`.
-fn ssh_entry(
+pub(super) fn ssh_entry(
     label: String,
     ssh_args: &[String],
     description: Option<String>,
@@ -668,7 +608,6 @@ fn is_executable_file(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::modes::Payload;
 
     /// One config's text alone, its `Include` lines skipped.
     fn parse_config(text: &str, terminal: &Terminal) -> Vec<Entry> {
@@ -1014,69 +953,6 @@ Host = beta
             std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         assert!(is_tool_installed(tool.to_str().unwrap()));
-    }
-
-    #[test]
-    fn known_hosts_lists_plain_names_only() {
-        let text = "\
-# comment
-github.com,140.82.121.4 ssh-ed25519 AAAAC3Nza
-|1|JfKTdBh7rNbXkVAQCRp4OQoPfmI=|USECr3SWf1JUPsms5AqfD5QfxkM= ssh-rsa AAAAB3
-[git.example.com]:2222 ssh-ed25519 AAAAC3Nza
-@cert-authority *.example.com ssh-rsa AAAAB3
-@revoked bad.example.com ssh-rsa AAAAB3
-*.wild.example.com,!no.example.com,box.lan ssh-rsa AAAAB3
-
-  server-01   ecdsa-sha2-nistp256 AAAAE2
-";
-        let named = |host: &str, port| KnownHost {
-            host: host.to_owned(),
-            port,
-        };
-        assert_eq!(
-            known_hosts(text),
-            [
-                named("github.com", None),
-                named("140.82.121.4", None),
-                named("git.example.com", Some(2222)),
-                named("box.lan", None),
-                named("server-01", None),
-            ]
-        );
-        assert_eq!(known_hosts("[a]:notaport k\n-oProxy k\n"), []);
-    }
-
-    #[test]
-    fn a_known_host_on_a_port_runs_ssh_with_p() {
-        let terminal = Terminal {
-            program: "alacritty".to_owned(),
-            prefix_args: Vec::new(),
-        };
-        let entry = known_host_entry(
-            KnownHost {
-                host: "git.example.com".to_owned(),
-                port: Some(2222),
-            },
-            &terminal,
-        );
-        assert_eq!(entry.label, "git.example.com:2222");
-        match entry.payload {
-            Payload::Exec { program, args } => {
-                assert_eq!(program, "alacritty");
-                assert_eq!(args, ["-e", "ssh", "-p", "2222", "git.example.com"]);
-            }
-            other => panic!("expected Exec, got {other:?}"),
-        }
-        let ssh = ["-p".to_owned(), "2222".to_owned(), "h".to_owned()];
-        assert_eq!(build_terminal_args("pwsh", &ssh)[2], "ssh '-p' '2222' 'h'");
-        assert_eq!(
-            build_terminal_args("cmd", &ssh),
-            ["/K", "ssh", "-p", "2222", "h"]
-        );
-        assert_eq!(
-            build_terminal_args("wt", &ssh),
-            ["--", "ssh", "-p", "2222", "h"]
-        );
     }
 
     #[test]
