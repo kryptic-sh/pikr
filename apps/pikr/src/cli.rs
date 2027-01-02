@@ -66,7 +66,7 @@ pub struct Cli {
 
     /// Pre-fill the query string on launch. Sets the initial query and moves
     /// the cursor to the end of the prefill text before the first rerank.
-    #[arg(long = "filter", aliases = ["query", "prefill", "input-text"])]
+    #[arg(long = "filter")]
     pub filter: Option<String>,
 
     /// Non-interactive message modal. Renders only the message text — no
@@ -296,7 +296,7 @@ mod tests {
         assert!(!cli.password);
     }
 
-    // ── --filter and aliases ───────────────────────────────────────────────
+    // ── --filter ───────────────────────────────────────────────────────────
 
     #[test]
     fn filter_long() {
@@ -305,21 +305,12 @@ mod tests {
     }
 
     #[test]
-    fn filter_alias_query() {
-        let cli = parse(&["--query", "world"]);
-        assert_eq!(cli.filter.as_deref(), Some("world"));
-    }
-
-    #[test]
-    fn filter_alias_prefill() {
-        let cli = parse(&["--prefill", "foo"]);
-        assert_eq!(cli.filter.as_deref(), Some("foo"));
-    }
-
-    #[test]
-    fn filter_alias_input_text() {
-        let cli = parse(&["--input-text", "bar"]);
-        assert_eq!(cli.filter.as_deref(), Some("bar"));
+    fn filter_old_aliases_are_refused() {
+        for flag in ["--query", "--prefill", "--input-text"] {
+            let err = try_parse(&[flag, "hello"]).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::UnknownArgument, "{flag}");
+            assert_eq!(err.exit_code(), 2, "{flag}");
+        }
     }
 
     #[test]

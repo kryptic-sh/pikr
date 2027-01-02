@@ -10,6 +10,8 @@ and this project adheres to
 
 ### Breaking
 
+- Dropped the `--query`, `--prefill`, and `--input-text` aliases for `--filter`
+  (passing them exits 2).
 - The `--mode` flag is now `--vim-mode` (with no alias; passing `--mode` exits
   2).
 - `scripts/test-startup-readiness.sh` now reads `PIKR_WTYPE_BIN` and

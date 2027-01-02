@@ -139,8 +139,8 @@ fn build_app_state(
     let mut picker = PickerState::new();
     picker.vim_mode = cli.vim_mode;
 
-    // --filter / --prefill / --query / --input-text: pre-fill the query and
-    // position the cursor at the end before the first rerank.
+    // --filter: pre-fill the query and position the cursor at the end before
+    // the first rerank.
     if let Some(ref text) = cli.filter {
         picker.query = text.clone();
         picker.query_cursor = text.chars().count();
