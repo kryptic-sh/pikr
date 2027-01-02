@@ -32,8 +32,9 @@ scratch `XDG_CACHE_HOME`, `XDG_STATE_HOME`, and `XDG_CONFIG_HOME` directories.
 - CI also smoke-runs the release binary, lints FreeBSD and fuzzes `fuzz/`, its
   own workspace: seed with `sh fuzz/seed-corpus.sh`, format with
   `(cd fuzz && cargo fmtv)`.
-- `apps/pikr/src`: `modes/`, `picker/` (state, matching, history), `ui/`.
-  `default-members` is `apps/pikr`: without `--workspace`, cargo skips `xtask`.
+- `apps/pikr/src`: `modes/`, `picker/` (state, matching, history),
+  `state_file.rs`, `ui/`. `default-members` is `apps/pikr`: without
+  `--workspace`, cargo skips `xtask`.
 - Windows and macOS `cfg` arms compile only in CI; FreeBSD's are only linted.
 - Test key handling in `ui/run/headless.rs`, which needs no compositor or GPU;
   `tests/e2e` is for what needs the real binary. It and `startup_gate` pass
@@ -103,9 +104,10 @@ scratch `XDG_CACHE_HOME`, `XDG_STATE_HOME`, and `XDG_CONFIG_HOME` directories.
 - `drun::load_cache` trusts a cache hit once the dirs, locales and mtime key
   match. Don't widen that trust.
 - History, frecency, the drun caches, the GPU choice and the font lookup are
-  written through `picker::write_private_state`, which keeps the
+  written through `state_file::write_private_state`, which keeps the
   write-temp/fsync/rename/dir-fsync ordering.
-- Only history and frecency saves additionally take `picker::with_state_lock`.
+- Only history and frecency saves additionally take
+  `state_file::with_state_lock`.
 - The calc rates cache (`modes::calc::rates::write_atomically`) and the Windows
   icon cache (`modes::drun::icons_windows::write_icon`) use their own
   rename-only writers.

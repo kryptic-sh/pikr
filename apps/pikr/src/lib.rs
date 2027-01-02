@@ -13,4 +13,5 @@ pub mod console_attach;
 pub(crate) mod flatpak;
 pub mod modes;
 pub(crate) mod picker;
+pub(crate) mod state_file;
 pub(crate) mod ui;
