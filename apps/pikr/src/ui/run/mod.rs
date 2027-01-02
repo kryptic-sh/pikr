@@ -118,7 +118,12 @@ pub struct WindowSpec {
 pub fn run(spec: WindowSpec, mut content: Content, startup_started: Instant) -> Result<()> {
     let (fonts, font_lookup) = start_font_thread(&spec.font_family);
     let icons = start_icon_thread(spec.icon_theme.as_deref(), &content);
-    let (mut shell, window, mut gpu, early) = open_window_and_gpu(&spec)?;
+    let OpenedWindow {
+        mut shell,
+        window,
+        mut gpu,
+        early,
+    } = open_window_and_gpu(&spec)?;
     let fonts = fonts.recv().unwrap_or_else(|_| Fonts {
         theme: Err("the font loader panicked".into()),
         fallbacks: Vec::new(),
@@ -269,9 +274,14 @@ fn start_icon_thread(
     })
 }
 
-fn open_window_and_gpu(
-    spec: &WindowSpec,
-) -> Result<(Box<dyn Shell>, WindowId, Gpu, Vec<ShellEvent>)> {
+struct OpenedWindow {
+    shell: Box<dyn Shell>,
+    window: WindowId,
+    gpu: Gpu,
+    early: Vec<ShellEvent>,
+}
+
+fn open_window_and_gpu(spec: &WindowSpec) -> Result<OpenedWindow> {
     let mut shell = crcbl_shell::open().context("opening the window system")?;
     let window = create_window(shell.as_mut(), spec)?;
     let (extent, early) = wait_for_size(shell.as_mut(), window)?;
@@ -283,7 +293,12 @@ fn open_window_and_gpu(
         platform_backend()?,
         saved.as_ref(),
     )?;
-    Ok((shell, window, gpu, early))
+    Ok(OpenedWindow {
+        shell,
+        window,
+        gpu,
+        early,
+    })
 }
 
 struct Window<'a> {
