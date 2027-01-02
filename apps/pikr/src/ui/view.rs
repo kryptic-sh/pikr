@@ -511,7 +511,7 @@ mod tests {
     }
 
     #[test]
-    fn runs_of_unmatched_and_empty_text() {
+    fn runs_handle_unmatched_and_empty_text() {
         assert_eq!(runs("abc", &[]), [("abc", false)]);
         assert!(runs("", &[0]).is_empty());
     }
