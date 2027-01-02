@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       # The same command as `rust-checks` runs in ci.yml's `linux` job. Each
       # takes its cargo-deny version from the kryptic-sh/actions release it is
       # pinned to.
@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: kryptic-sh/actions/cargo-audit@501f4ba05ab261fc2d767cca3dc1a9d11c2c7a79 # v0.9.0
         timeout-minutes: 10
 
@@ -50,7 +50,7 @@ jobs:
       matrix:
         target: [calc_expr, config_toml, ssh_config, desktop_exec]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
       - uses: Swatinem/rust-cache@v2
         with:
