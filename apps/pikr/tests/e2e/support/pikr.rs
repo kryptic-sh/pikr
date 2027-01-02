@@ -1,11 +1,18 @@
 //! pikr process fixture.
 
-use super::sway::Sway;
+use super::sway::{
+    SessionEnv,
+    Sway,
+    apply_session_env,
+};
 use std::io::{
     Read as _,
     Write as _,
 };
-use std::path::PathBuf;
+use std::path::{
+    Path,
+    PathBuf,
+};
 use std::process::{
     Child,
     Command,
@@ -53,12 +60,13 @@ impl Pikr {
 
     /// Spawn pikr with additional environment variables.
     ///
-    /// Every pikr runs with isolated `XDG_CONFIG_HOME`/`XDG_STATE_HOME`
-    /// pointing into the sway fixture's tempdir, so tests never read the
-    /// developer's real `~/.config/pikr/config.toml` nor write their real
-    /// `~/.local/state/pikr/history.toml`/`usage.toml`. It also logs at
-    /// debug level without colour, so [`Pikr::wait_with_retry`] can see
-    /// [`FOCUS_MARKER`]. Env vars in `env` override these defaults.
+    /// Every pikr runs isolated to `sway`'s Wayland session with
+    /// `CRCBL_SHELL=wayland` and scratch `XDG_CONFIG_HOME`, `XDG_STATE_HOME`,
+    /// and `XDG_CACHE_HOME` pointing into the sway fixture's tempdir, so tests
+    /// never read the developer's real `~/.config/pikr/config.toml` nor write
+    /// their real state or cache. It also logs at debug level without colour,
+    /// so [`Pikr::wait_with_retry`] can see [`FOCUS_MARKER`]. Env vars in
+    /// `env` override these defaults.
     pub fn spawn_with_env(
         sway: &Sway,
         args: &[&str],
@@ -66,22 +74,7 @@ impl Pikr {
         env: &[(&str, &str)],
     ) -> Result<Self, String> {
         let bin = pikr_bin();
-        let mut cmd = Command::new(&bin);
-        cmd.args(args)
-            .envs(sway.env_vars())
-            .env("XDG_CONFIG_HOME", sway.config_dir.to_str().unwrap())
-            .env("XDG_STATE_HOME", sway.state_dir.to_str().unwrap())
-            .env("RUST_LOG", "pikr=debug")
-            .env("NO_COLOR", "1")
-            .envs(env.iter().copied())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-
-        if stdin_data.is_some() {
-            cmd.stdin(Stdio::piped());
-        } else {
-            cmd.stdin(Stdio::null());
-        }
+        let mut cmd = pikr_command(&bin, &sway.session_env(), args, stdin_data.is_some(), env);
 
         let mut child = cmd
             .spawn()
@@ -195,7 +188,41 @@ impl Drop for Pikr {
     }
 }
 
-// ── binary resolution ─────────────────────────────────────────────────────────
+// ── command & binary resolution ───────────────────────────────────────────────
+
+/// Build the `Command` for spawning `pikr` inside `session`.
+///
+/// Isolates the Wayland session environment and sets `CRCBL_SHELL=wayland`
+/// plus scratch `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, and `XDG_CACHE_HOME`
+/// before applying caller `env` overrides so caller overrides still win.
+pub fn pikr_command(
+    bin: &Path,
+    session: &SessionEnv<'_>,
+    args: &[&str],
+    stdin_piped: bool,
+    env: &[(&str, &str)],
+) -> Command {
+    let mut cmd = Command::new(bin);
+    cmd.args(args);
+    apply_session_env(&mut cmd, session.runtime_dir, session.display);
+    cmd.env("CRCBL_SHELL", "wayland")
+        .env("XDG_CONFIG_HOME", session.config_dir)
+        .env("XDG_STATE_HOME", session.state_dir)
+        .env("XDG_CACHE_HOME", session.cache_dir)
+        .env("RUST_LOG", "pikr=debug")
+        .env("NO_COLOR", "1")
+        .envs(env.iter().copied())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    if stdin_piped {
+        cmd.stdin(Stdio::piped());
+    } else {
+        cmd.stdin(Stdio::null());
+    }
+
+    cmd
+}
 
 static BIN: OnceLock<PathBuf> = OnceLock::new();
 

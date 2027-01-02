@@ -87,8 +87,18 @@ fn man_prints_the_roff_page() {
 #[test]
 fn no_display_server_exits_with_error() {
     let runtime_dir = tempfile::tempdir().expect("tempdir");
+    let xdg_dir = tempfile::tempdir().expect("tempdir");
+    let state_dir = xdg_dir.path().join("state");
+    let cache_dir = xdg_dir.path().join("cache");
+    let config_dir = xdg_dir.path().join("config");
+    std::fs::create_dir_all(&state_dir).expect("create state dir");
+    std::fs::create_dir_all(&cache_dir).expect("create cache dir");
+    std::fs::create_dir_all(&config_dir).expect("create config dir");
     let out = without_display(runtime_dir.path())
         .args(["--show", "drun"])
+        .env("XDG_STATE_HOME", &state_dir)
+        .env("XDG_CACHE_HOME", &cache_dir)
+        .env("XDG_CONFIG_HOME", &config_dir)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
         .output()
