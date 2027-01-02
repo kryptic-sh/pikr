@@ -6,6 +6,7 @@ pub mod history;
 pub mod icon_theme;
 pub mod icons;
 pub mod input;
+mod key_rules;
 pub mod keys;
 pub mod keyspec;
 pub mod matcher;
