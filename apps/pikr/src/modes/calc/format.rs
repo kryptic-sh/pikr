@@ -121,9 +121,9 @@ pub fn render(n: &Num, seps: Separators) -> Option<Rendered> {
             if r.abs() < power_of_ten(-i64::from(NOISE_EXPONENT)) {
                 return Some(render_exact(&BigRational::zero(), seps));
             }
-            let (negative, digits, k) = significant(&r, SNAP_DIGITS);
-            if digits.len() <= SHORT_DIGITS {
-                return Some(render_exact(&from_digits(negative, &digits, k), seps));
+            let sig = significant(&r, SNAP_DIGITS);
+            if sig.digits.len() <= SHORT_DIGITS {
+                return Some(render_exact(&from_digits(&sig), seps));
             }
             Some(rounded(&r, seps, true))
         }
@@ -168,9 +168,9 @@ fn render_exact(r: &BigRational, seps: Separators) -> Rendered {
         }
         return out;
     }
-    let (negative, digits, k) = significant(r, OUTPUT_DIGITS);
-    let ends_within_output = from_digits(negative, &digits, k) == *r;
-    if !(SCIENTIFIC_BELOW..SCIENTIFIC_ABOVE).contains(&k) {
+    let sig = significant(r, OUTPUT_DIGITS);
+    let ends_within_output = from_digits(&sig) == *r;
+    if !(SCIENTIFIC_BELOW..SCIENTIFIC_ABOVE).contains(&sig.exponent) {
         return rounded(r, seps, !ends_within_output);
     }
     match expansion(r, MAX_EXPANSION) {
@@ -190,8 +190,8 @@ fn render_exact(r: &BigRational, seps: Separators) -> Rendered {
 
 /// `r` rounded to [`OUTPUT_DIGITS`] significant digits, both ways.
 fn rounded(r: &BigRational, seps: Separators, approximate: bool) -> Rendered {
-    let (negative, digits, k) = significant(r, OUTPUT_DIGITS);
-    let text = layout(negative, &digits, k);
+    let sig = significant(r, OUTPUT_DIGITS);
+    let text = layout(&sig);
     Rendered {
         shown: seps.localize(&text, true),
         output: seps.localize(&text, false),
@@ -199,10 +199,11 @@ fn rounded(r: &BigRational, seps: Separators, approximate: bool) -> Rendered {
     }
 }
 
-/// Canonical text (`.` decimal, no grouping) for the digits `digits` whose
-/// first digit is at 10^`k`.
-fn layout(negative: bool, digits: &str, k: i64) -> String {
-    let sign = if negative { "-" } else { "" };
+/// Canonical text (`.` decimal, no grouping) for `sig`.
+fn layout(sig: &Significant) -> String {
+    let sign = if sig.negative { "-" } else { "" };
+    let digits = &sig.digits;
+    let k = sig.exponent;
     if !(SCIENTIFIC_BELOW..SCIENTIFIC_ABOVE).contains(&k) {
         let (first, rest) = digits.split_at(1);
         let point = if rest.is_empty() { "" } else { "." };
@@ -222,11 +223,11 @@ fn layout(negative: bool, digits: &str, k: i64) -> String {
 }
 
 /// The value of [`significant`]'s answer.
-fn from_digits(negative: bool, digits: &str, k: i64) -> BigRational {
-    let mantissa: BigInt = digits.parse().unwrap_or_default();
-    let len = i64::try_from(digits.len()).unwrap_or(0);
-    let value = BigRational::from_integer(mantissa) * power_of_ten(k + 1 - len);
-    if negative { -value } else { value }
+fn from_digits(sig: &Significant) -> BigRational {
+    let mantissa: BigInt = sig.digits.parse().unwrap_or_default();
+    let len = i64::try_from(sig.digits.len()).unwrap_or(0);
+    let value = BigRational::from_integer(mantissa) * power_of_ten(sig.exponent + 1 - len);
+    if sig.negative { -value } else { value }
 }
 
 fn power_of_ten(k: i64) -> BigRational {
@@ -234,12 +235,23 @@ fn power_of_ten(k: i64) -> BigRational {
     if k >= 0 { p } else { p.recip() }
 }
 
-/// `r` rounded half away from zero to `digits` significant digits: its
-/// sign, the digits with trailing zeros dropped, and the power of ten of the
-/// first digit (`1234.5` to 3 digits is `(false, "123", 3)`).
-fn significant(r: &BigRational, digits: u32) -> (bool, String, i64) {
+/// A rational rounded to significant digits: sign, digits with trailing
+/// zeros dropped, and the base-10 exponent of the first digit (`1234.5` to
+/// 3 digits has `negative: false, digits: "123", exponent: 3`).
+struct Significant {
+    negative: bool,
+    digits: String,
+    exponent: i64,
+}
+
+/// `r` rounded half away from zero to `digits` significant digits.
+fn significant(r: &BigRational, digits: u32) -> Significant {
     if r.is_zero() {
-        return (false, "0".to_owned(), 0);
+        return Significant {
+            negative: false,
+            digits: "0".to_owned(),
+            exponent: 0,
+        };
     }
     let magnitude = r.abs();
     let len = |n: &BigInt| i64::try_from(n.to_string().len()).unwrap_or(0);
@@ -259,7 +271,11 @@ fn significant(r: &BigRational, digits: u32) -> (bool, String, i64) {
     }
     let text = m.to_string();
     let text = text.trim_end_matches('0');
-    (r.is_negative(), text.to_owned(), k)
+    Significant {
+        negative: r.is_negative(),
+        digits: text.to_owned(),
+        exponent: k,
+    }
 }
 
 /// The decimal expansion of `|r|`: its whole part, the fractional digits

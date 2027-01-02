@@ -129,10 +129,13 @@ impl Source {
     }
 
     /// The rates in a response from this source, as euros per unit.
-    fn parse(self, body: &str) -> Option<(String, HashMap<String, String>)> {
+    fn parse(self, body: &str) -> Option<(Option<String>, HashMap<String, String>)> {
         match self {
-            Self::Ecb => parse_ecb(body),
-            Self::CoinGecko => Some((String::new(), parse_coingecko(body)?)),
+            Self::Ecb => {
+                let (date, rates) = parse_ecb(body)?;
+                Some((Some(date).filter(|d| !d.is_empty()), rates))
+            }
+            Self::CoinGecko => Some((None, parse_coingecko(body)?)),
         }
     }
 }
@@ -141,10 +144,10 @@ impl Source {
 #[derive(Clone, Debug, Default)]
 struct Table {
     euros: HashMap<String, BigRational>,
-    /// The day the source dates them (the ECB's), else empty.
-    date: String,
-    /// Seconds since the Unix epoch when they were fetched.
-    fetched: u64,
+    /// The day the source dates them (the ECB's), if provided.
+    date: Option<String>,
+    /// Seconds since the Unix epoch when they were fetched, if known.
+    fetched: Option<u64>,
 }
 
 /// The rates calc converts money with.
@@ -176,11 +179,15 @@ impl Rates {
     /// What the row says about the rates from `sources`, at `now`.
     pub fn note(&self, sources: &[Source], now: SystemTime) -> Option<String> {
         let mut parts = Vec::new();
-        if sources.contains(&Source::Ecb) && !self.fiat.date.is_empty() {
-            parts.push(format!("ECB {}", self.fiat.date));
+        if sources.contains(&Source::Ecb)
+            && let Some(date) = &self.fiat.date
+        {
+            parts.push(format!("ECB {date}"));
         }
-        if sources.contains(&Source::CoinGecko) && self.crypto.fetched > 0 {
-            let fetched = UNIX_EPOCH + Duration::from_secs(self.crypto.fetched);
+        if sources.contains(&Source::CoinGecko)
+            && let Some(fetched) = self.crypto.fetched
+        {
+            let fetched = UNIX_EPOCH + Duration::from_secs(fetched);
             let age = now.duration_since(fetched).unwrap_or_default();
             parts.push(format!("CoinGecko {} ago", rough_age(age)));
         }
@@ -210,13 +217,37 @@ pub fn decimals(code: &str) -> u32 {
     }
 }
 
+fn deserialize_non_empty<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<String>::deserialize(deserializer)?;
+    Ok(value.filter(|s| !s.is_empty()))
+}
+
+fn deserialize_nonzero<'de, D>(deserializer: D) -> Result<Option<u64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<u64>::deserialize(deserializer)?;
+    Ok(value.filter(|&n| n != 0))
+}
+
 /// What a cache file holds.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Cache {
     /// Seconds since the Unix epoch when it was fetched.
-    fetched: u64,
-    date: String,
+    #[serde(
+        deserialize_with = "deserialize_nonzero",
+        skip_serializing_if = "Option::is_none"
+    )]
+    fetched: Option<u64>,
+    #[serde(
+        deserialize_with = "deserialize_non_empty",
+        skip_serializing_if = "Option::is_none"
+    )]
+    date: Option<String>,
     /// The ECB's: units of each currency per euro, as it wrote them.
     #[serde(skip_serializing_if = "HashMap::is_empty")]
     per_euro: HashMap<String, String>,
@@ -245,7 +276,10 @@ impl Cache {
     }
 
     fn is_stale(&self, max_age: Duration, now: SystemTime) -> bool {
-        let fetched = UNIX_EPOCH + Duration::from_secs(self.fetched);
+        let Some(fetched) = self.fetched else {
+            return true;
+        };
+        let fetched = UNIX_EPOCH + Duration::from_secs(fetched);
         now.duration_since(fetched)
             .map_or(true, |age| age > max_age)
     }
@@ -332,7 +366,7 @@ fn refresh(source: Source, path: &Path) -> anyhow::Result<()> {
         .ok_or_else(|| anyhow::anyhow!("the response did not parse"))?;
     let fetched = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
     let mut cache = Cache {
-        fetched,
+        fetched: Some(fetched),
         date,
         ..Cache::default()
     };
@@ -493,13 +527,13 @@ pub mod tests {
     pub fn sample_rates() -> Rates {
         let (date, per_euro) = parse_ecb(ECB_SAMPLE).unwrap();
         let fiat = Cache {
-            fetched: 1_000,
-            date,
+            fetched: Some(1_000),
+            date: Some(date),
             per_euro,
             ..Cache::default()
         };
         let crypto = Cache {
-            fetched: 1_000,
+            fetched: Some(1_000),
             euros: parse_coingecko(COINGECKO_SAMPLE).unwrap(),
             ..Cache::default()
         };
@@ -594,8 +628,8 @@ pub mod tests {
         let path = dir.path().join("nested").join(Source::Ecb.cache_name());
         let (date, per_euro) = parse_ecb(ECB_SAMPLE).unwrap();
         let cache = Cache {
-            fetched: 1_000,
-            date,
+            fetched: Some(1_000),
+            date: Some(date),
             per_euro,
             ..Cache::default()
         };
@@ -616,8 +650,8 @@ pub mod tests {
                 let mut per_euro = HashMap::new();
                 per_euro.insert("USD".to_owned(), format!("1.{w:04}"));
                 let cache = Cache {
-                    fetched: 1_000 + w,
-                    date: format!("2026-11-{:02}-{}", 10 + w, "x".repeat(64 * 1024)),
+                    fetched: Some(1_000 + w),
+                    date: Some(format!("2026-11-{:02}-{}", 10 + w, "x".repeat(64 * 1024))),
                     per_euro,
                     ..Cache::default()
                 };
@@ -663,7 +697,10 @@ pub mod tests {
                         );
                         let cache: Cache =
                             toml::from_str(&text).expect("every complete cache file must parse");
-                        let expected_rate = format!("1.{:04}", cache.fetched - 1_000);
+                        let expected_rate = format!(
+                            "1.{:04}",
+                            cache.fetched.expect("test cache has fetched") - 1_000
+                        );
                         assert_eq!(
                             cache.per_euro.get("USD").map(String::as_str),
                             Some(expected_rate.as_str())
@@ -706,5 +743,60 @@ pub mod tests {
         assert_eq!(decimals("JPY"), 0);
         assert_eq!(decimals("USD"), 2);
         assert_eq!(decimals("BTC"), 8);
+    }
+
+    #[test]
+    fn old_cache_with_empty_date_and_zero_fetched_loads_cleanly() {
+        let dir = tempfile::tempdir().unwrap();
+        let ecb_path = dir.path().join(Source::Ecb.cache_name());
+        std::fs::write(
+            &ecb_path,
+            "fetched = 0\ndate = \"\"\n\n[per_euro]\nUSD = \"1.0812\"\n",
+        )
+        .unwrap();
+        let ecb_cache = read_cache(&ecb_path).unwrap();
+        assert_eq!(ecb_cache.fetched, None);
+        assert_eq!(ecb_cache.date, None);
+        assert!(ecb_cache.is_stale(ECB_MAX_AGE, UNIX_EPOCH + Duration::from_secs(10)));
+
+        let cg_path = dir.path().join(Source::CoinGecko.cache_name());
+        std::fs::write(
+            &cg_path,
+            "fetched = 1000\ndate = \"\"\n\n[euros]\nBTC = \"62110\"\n",
+        )
+        .unwrap();
+        let cg_cache = read_cache(&cg_path).unwrap();
+        assert_eq!(cg_cache.fetched, Some(1000));
+        assert_eq!(cg_cache.date, None);
+
+        let rates = Rates {
+            fiat: ecb_cache.table(),
+            crypto: cg_cache.table(),
+        };
+        assert!(rates.currency("USD").is_some());
+        assert!(rates.currency("BTC").is_some());
+        let at = UNIX_EPOCH + Duration::from_secs(1_000 + 3 * 60 * 60);
+        assert_eq!(
+            rates.note(&[Source::Ecb, Source::CoinGecko], at).as_deref(),
+            Some("rates: CoinGecko 3 h ago")
+        );
+    }
+
+    #[test]
+    fn cache_without_date_omits_the_field_and_round_trips() {
+        let mut euros = HashMap::new();
+        euros.insert("BTC".to_owned(), "62110".to_owned());
+        let cache = Cache {
+            fetched: Some(1_000),
+            date: None,
+            euros,
+            ..Cache::default()
+        };
+        let toml_text = toml::to_string(&cache).unwrap();
+        assert!(!toml_text.contains("date"), "{toml_text}");
+        let back: Cache = toml::from_str(&toml_text).unwrap();
+        assert_eq!(back.fetched, Some(1_000));
+        assert_eq!(back.date, None);
+        assert_eq!(back.euros.get("BTC").map(String::as_str), Some("62110"));
     }
 }

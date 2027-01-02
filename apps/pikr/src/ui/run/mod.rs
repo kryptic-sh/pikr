@@ -447,34 +447,36 @@ impl<'a> Window<'a> {
             if self.draw(content, &mut dirty)? {
                 continue;
             }
-            let polling =
-                matches!(arrived, Some((_, false))) || matches!(landing, Some((_, false)));
+            let polling = arrived.as_ref().is_some_and(|f| !f.wakes)
+                || landing.as_ref().is_some_and(|f| !f.wakes);
             self.shell.wait_events(self.next_wait(polling));
         }
     }
 
     fn take_background_news(
         content: &mut Content,
-        arrived: &mut Option<(mpsc::Receiver<LoadedEntries>, bool)>,
-        landing: &mut Option<(mpsc::Receiver<()>, bool)>,
+        arrived: &mut Option<Forwarded<LoadedEntries>>,
+        landing: &mut Option<Forwarded<()>>,
     ) -> Result<bool> {
         let mut changed = false;
-        if let Some((rx, _)) = landing.as_ref() {
+        if let Some(channel) = landing.as_ref() {
             // However many files landed, one frame draws them all; the
             // frame itself still waits for the GPU's pacing.
-            let (landed, done) = drain(rx);
-            changed |= landed;
+            let drained = drain(&channel.rx);
+            changed |= drained.received;
             // What landed may be what the rows are computed from (calc's
             // exchange rates), not only what they draw.
-            if landed && let Content::Picker { session, .. } = content {
+            if drained.received
+                && let Content::Picker { session, .. } = content
+            {
                 session.sources_changed();
             }
-            if done {
+            if drained.closed {
                 *landing = None;
             }
         }
-        if let (Some((rx, _)), Content::Picker { session, .. }) = (arrived.as_ref(), content)
-            && let Ok(loaded) = rx.try_recv()
+        if let (Some(channel), Content::Picker { session, .. }) = (arrived.as_ref(), content)
+            && let Ok(loaded) = channel.rx.try_recv()
         {
             match loaded {
                 Ok(entries) => session.entries_arrived(&entries),
@@ -491,7 +493,7 @@ impl<'a> Window<'a> {
         &mut self,
         events: &mut Vec<ShellEvent>,
         content: &mut Content,
-        landing: &mut Option<(mpsc::Receiver<()>, bool)>,
+        landing: &mut Option<Forwarded<()>>,
     ) -> Result<Step> {
         let mut events = std::mem::take(events);
         self.shell.pump(&mut |event| events.push(event));
@@ -609,9 +611,9 @@ impl<'a> Window<'a> {
     }
 
     /// Relays messages from another thread (`--loading` rows, files landing),
-    /// waking the loop as each arrives. The flag says whether it can: without
-    /// a waker the loop has to poll for them.
-    fn forward<T: Send + 'static>(&mut self, rx: mpsc::Receiver<T>) -> (mpsc::Receiver<T>, bool) {
+    /// waking the loop as each arrives. `Forwarded::wakes` says whether it
+    /// can: without a waker the loop has to poll for them.
+    fn forward<T: Send + 'static>(&mut self, rx: mpsc::Receiver<T>) -> Forwarded<T> {
         let (tx, forwarded) = mpsc::channel();
         let waker = self.shell.waker();
         let wakes = waker.is_some();
@@ -629,8 +631,24 @@ impl<'a> Window<'a> {
                 }
             }
         });
-        (forwarded, wakes)
+        Forwarded {
+            rx: forwarded,
+            wakes,
+        }
     }
+}
+
+/// A background receiver forwarded through a waker-notifying thread.
+struct Forwarded<T> {
+    rx: mpsc::Receiver<T>,
+    wakes: bool,
+}
+
+/// Outcome of draining all currently queued messages from a receiver.
+#[derive(Debug, PartialEq, Eq)]
+struct Drained {
+    received: bool,
+    closed: bool,
 }
 
 /// What the loop does after an event.
@@ -643,13 +661,23 @@ enum Step {
 
 /// Takes every message waiting on `rx`: whether there was any, and whether
 /// its sender has hung up, so that no more will come.
-fn drain(rx: &mpsc::Receiver<()>) -> (bool, bool) {
-    let mut any = false;
+fn drain(rx: &mpsc::Receiver<()>) -> Drained {
+    let mut received = false;
     loop {
         match rx.try_recv() {
-            Ok(()) => any = true,
-            Err(mpsc::TryRecvError::Empty) => return (any, false),
-            Err(mpsc::TryRecvError::Disconnected) => return (any, true),
+            Ok(()) => received = true,
+            Err(mpsc::TryRecvError::Empty) => {
+                return Drained {
+                    received,
+                    closed: false,
+                };
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                return Drained {
+                    received,
+                    closed: true,
+                };
+            }
         }
     }
 }

@@ -597,14 +597,40 @@ fn a_mode_switch_redraw_receiver_draws_the_rows_again() {
 #[test]
 fn draining_redraws_takes_them_all_and_sees_the_sender_go() {
     let (tx, rx) = mpsc::channel();
-    assert_eq!(drain(&rx), (false, false));
+    assert_eq!(
+        drain(&rx),
+        Drained {
+            received: false,
+            closed: false,
+        }
+    );
     for _ in 0..3 {
         tx.send(()).unwrap();
     }
-    assert_eq!(drain(&rx), (true, false), "three messages, one redraw");
-    assert_eq!(drain(&rx), (false, false), "all three were taken");
+    assert_eq!(
+        drain(&rx),
+        Drained {
+            received: true,
+            closed: false,
+        },
+        "three messages, one redraw"
+    );
+    assert_eq!(
+        drain(&rx),
+        Drained {
+            received: false,
+            closed: false,
+        },
+        "all three were taken"
+    );
     drop(tx);
-    assert_eq!(drain(&rx), (false, true));
+    assert_eq!(
+        drain(&rx),
+        Drained {
+            received: false,
+            closed: true,
+        }
+    );
 }
 
 #[test]
