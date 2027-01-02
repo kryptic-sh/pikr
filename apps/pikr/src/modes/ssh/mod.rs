@@ -227,6 +227,30 @@ pub(super) fn home_dir() -> Option<PathBuf> {
     }
 }
 
+/// In-flight `Host` block accumulated while scanning an ssh config.
+#[derive(Default)]
+struct HostBlock {
+    hosts: Vec<String>,
+    hostname: Option<String>,
+    user: Option<String>,
+}
+
+impl HostBlock {
+    /// Emit one entry per accumulated host, sharing the block's
+    /// HostName/User, then clear the block state. No-op when the block
+    /// produced no hosts.
+    fn flush(&mut self, entries: &mut Vec<Entry>, terminal: &Terminal) {
+        let Self {
+            hosts,
+            hostname,
+            user,
+        } = std::mem::take(self);
+        for host in hosts {
+            entries.push(make_entry(host, hostname.clone(), user.clone(), terminal));
+        }
+    }
+}
+
 /// Walk the ssh config text, returning one Entry per non-wildcard Host,
 /// with each `Include` line's value handed to `include`. The block the line
 /// sits in carries on after it, as ssh restores its state after an included
@@ -240,9 +264,7 @@ fn parse_config_with(
     let mut entries = Vec::new();
     // Included entries, held until the block the `Include` sat in is out.
     let mut included = Vec::new();
-    let mut current_hosts: Vec<String> = Vec::new();
-    let mut hostname: Option<String> = None;
-    let mut user: Option<String> = None;
+    let mut block = HostBlock::default();
 
     for line in text.lines() {
         let trimmed = line.trim();
@@ -264,52 +286,32 @@ fn parse_config_with(
         }
         if key == "host" || key == "match" {
             // Flush the previous block before starting a new one.
-            flush_hosts(
-                &mut entries,
-                &mut current_hosts,
-                &mut hostname,
-                &mut user,
-                terminal,
-            );
+            block.flush(&mut entries, terminal);
             entries.append(&mut included);
             if key == "match" {
                 // A `Match` block names no hosts of its own; its settings
                 // apply conditionally, so they belong to no listed entry.
-                hostname = None;
-                user = None;
                 continue;
             }
             // ssh_config(5) allows `Host a b` — one entry per pattern.
             // Wildcard and negated (`!host`) patterns are not real hosts —
             // skip them.
-            current_hosts = config_words(&value)
+            block.hosts = config_words(&value)
                 .into_iter()
                 .filter(|p| !p.contains('*') && !p.contains('?') && !p.starts_with('!'))
                 .collect();
-            if current_hosts.is_empty() {
-                // A wildcard-only block contributes no entries — its
-                // HostName/User must not leak into the next block.
-                hostname = None;
-                user = None;
-            }
-        } else if !current_hosts.is_empty() {
+        } else if !block.hosts.is_empty() {
             // ssh uses the first value it reads for each keyword.
             let first = config_words(&value).into_iter().next();
             match (key.as_str(), first) {
-                ("hostname", Some(word)) => _ = hostname.get_or_insert(word),
-                ("user", Some(word)) => _ = user.get_or_insert(word),
+                ("hostname", Some(word)) => _ = block.hostname.get_or_insert(word),
+                ("user", Some(word)) => _ = block.user.get_or_insert(word),
                 _ => {}
             }
         }
     }
     // Flush the final block.
-    flush_hosts(
-        &mut entries,
-        &mut current_hosts,
-        &mut hostname,
-        &mut user,
-        terminal,
-    );
+    block.flush(&mut entries, terminal);
     entries.append(&mut included);
     entries
 }
@@ -318,26 +320,6 @@ fn parse_config_with(
 /// pure seam tests and the fuzz targets use.
 pub fn parse_text(text: &str) -> Vec<Entry> {
     parse_config_with(text, &Terminal::simple("xterm"), &mut |_| Vec::new())
-}
-
-/// Emit one entry per accumulated host, sharing the block's HostName/User,
-/// then clear the block state. No-op when the block produced no hosts.
-fn flush_hosts(
-    entries: &mut Vec<Entry>,
-    hosts: &mut Vec<String>,
-    hostname: &mut Option<String>,
-    user: &mut Option<String>,
-    terminal: &Terminal,
-) {
-    if hosts.is_empty() {
-        return;
-    }
-    let hosts = std::mem::take(hosts);
-    let hostname = hostname.take();
-    let user = user.take();
-    for host in hosts {
-        entries.push(make_entry(host, hostname.clone(), user.clone(), terminal));
-    }
 }
 
 fn make_entry(
