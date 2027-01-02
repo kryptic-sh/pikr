@@ -100,7 +100,7 @@ impl Pikr {
             }
         });
 
-        Ok(Pikr {
+        Ok(Self {
             child,
             stderr,
             stderr_reader: Some(stderr_reader),

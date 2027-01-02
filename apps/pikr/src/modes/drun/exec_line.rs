@@ -33,7 +33,7 @@ pub fn parse_exec(raw: &str) -> Option<(String, Vec<String>)> {
 /// `yt-dlp -o "%(title)s.%(ext)s"` legitimately carry them.
 pub fn strip_field_codes(tok: &str) -> String {
     let mut out = String::with_capacity(tok.len());
-    let mut chars = tok.chars().peekable();
+    let mut chars = tok.chars();
     while let Some(c) = chars.next() {
         if c == '%' {
             match chars.next() {

@@ -199,7 +199,7 @@ impl Usage {
 /// Precompute the usage key for every entry once at collect time, so the
 /// per-keystroke rerank bonus loop looks up by key instead of rebuilding
 /// (and hashing) a fresh String per entry.
-pub(crate) fn entry_keys(entries: &[Arc<Entry>]) -> Vec<String> {
+pub fn entry_keys(entries: &[Arc<Entry>]) -> Vec<String> {
     entries.iter().map(|e| payload_key(&e.payload)).collect()
 }
 

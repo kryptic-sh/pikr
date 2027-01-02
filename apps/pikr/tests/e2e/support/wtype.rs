@@ -27,10 +27,10 @@ impl Key {
     /// `Shift+Return` needs `-M shift -k Return -m shift`.
     fn args(&self) -> Vec<&'static str> {
         match self {
-            Key::Escape => vec!["-k", "Escape"],
-            Key::F12 => vec!["-k", "F12"],
-            Key::Return => vec!["-k", "Return"],
-            Key::ShiftReturn => vec!["-M", "shift", "-k", "Return", "-m", "shift"],
+            Self::Escape => vec!["-k", "Escape"],
+            Self::F12 => vec!["-k", "F12"],
+            Self::Return => vec!["-k", "Return"],
+            Self::ShiftReturn => vec!["-M", "shift", "-k", "Return", "-m", "shift"],
         }
     }
 }
@@ -43,7 +43,7 @@ pub struct Wtype<'a> {
 
 impl<'a> Wtype<'a> {
     pub fn new(sway: &'a Sway) -> Self {
-        Wtype {
+        Self {
             sway,
             args: Vec::new(),
         }

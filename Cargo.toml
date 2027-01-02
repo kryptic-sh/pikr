@@ -60,3 +60,13 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+[workspace.lints.clippy]
+or_fun_call = "deny"
+unused_peekable = "deny"
+assigning_clones = "warn"
+format_push_string = "warn"
+manual_let_else = "warn"
+map_unwrap_or = "warn"
+use_self = "warn"
+redundant_pub_crate = "warn"

@@ -33,7 +33,7 @@ pub fn export_share_dirs() -> Vec<PathBuf> {
 
 /// [`export_share_dirs`] with the environment read through `var`, so tests
 /// need not mutate the process environment.
-pub(crate) fn export_share_dirs_from(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
+pub fn export_share_dirs_from(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
     let mut shares = Vec::with_capacity(2);
     if let Some(user) = user_installation_from(&var) {
         shares.push(user.join("exports/share"));

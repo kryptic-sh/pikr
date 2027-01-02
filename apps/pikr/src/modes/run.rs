@@ -131,7 +131,9 @@ fn scan_dir(dir: &Path, names: &mut BTreeMap<String, String>) {
         // A path that isn't UTF-8 can't be a `Payload::Exec` program.
         if let (Some(label), Some(program)) = (entry_label(&entry_path), entry_path.to_str()) {
             let rank = shell_preference(&entry_path);
-            let kept = found.entry(label).or_insert((rank, program.to_string()));
+            let kept = found
+                .entry(label)
+                .or_insert_with(|| (rank, program.to_string()));
             if rank < kept.0 {
                 *kept = (rank, program.to_string());
             }

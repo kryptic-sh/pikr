@@ -56,7 +56,7 @@ pub(super) fn query(
     let byte = shown
         .char_indices()
         .nth(cursor)
-        .map_or(shown.len(), |(byte, _)| byte);
+        .map_or_else(|| shown.len(), |(byte, _)| byte);
     let line_height = font.font.metrics().normal_line_height(font.size);
     let x = TextLayout::new(&font.font, &shown, font.size, line_height, None)
         .caret(byte)
@@ -93,7 +93,7 @@ fn accessible_field(ui: &mut Ui, field: NodeKey, text: &str, cursor: usize) {
     let at = text
         .char_indices()
         .nth(cursor)
-        .map_or(text.len(), |(byte, _)| byte);
+        .map_or_else(|| text.len(), |(byte, _)| byte);
     ui.set_accessible_text_input(field, text, at..at);
 }
 

@@ -76,7 +76,7 @@ impl KeySpec {
 
     /// True when some key press matches both specs, so which binding fires
     /// would depend on flag order rather than on the key.
-    pub fn overlaps(&self, other: &KeySpec) -> bool {
+    pub fn overlaps(&self, other: &Self) -> bool {
         self.key == other.key
             && (self.mods.ctrl, self.mods.alt, self.mods.meta)
                 == (other.mods.ctrl, other.mods.alt, other.mods.meta)
@@ -105,7 +105,7 @@ impl FromStr for KeySpec {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let mut spec = KeySpec {
+        let mut spec = Self {
             key: SpecKey::Char(' '),
             mods: Modifiers::default(),
         };
@@ -219,7 +219,7 @@ impl FromStr for KbCustom {
                 "`{key}` would shadow {builtin}; add a modifier such as `Alt+{key}`"
             ));
         }
-        Ok(KbCustom { key, confirm })
+        Ok(Self { key, confirm })
     }
 }
 

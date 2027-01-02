@@ -29,7 +29,7 @@ impl Recall {
         }
         let next_idx = match self.cursor {
             None => {
-                self.draft = picker.query.clone();
+                self.draft.clone_from(&picker.query);
                 0
             }
             Some(cur) => (cur + 1).min(total - 1),

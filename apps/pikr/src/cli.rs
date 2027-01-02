@@ -154,7 +154,7 @@ impl Cli {
     /// against the chosen mode. Failures are clap errors: `.exit()` prints
     /// them with usage and exits 2, like any other bad argument.
     pub fn validate(self) -> Result<Self, clap::Error> {
-        let fail = |kind: ErrorKind, msg: String| Err(Cli::command().error(kind, msg));
+        let fail = |kind: ErrorKind, msg: String| Err(Self::command().error(kind, msg));
 
         if self.chosen_mode() != ModeKind::Dmenu {
             if !self.kb_custom.is_empty() {

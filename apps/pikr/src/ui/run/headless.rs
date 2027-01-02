@@ -176,7 +176,7 @@ fn with_window<T>(
 
 /// A picker over `state`, its query pre-filled as `--filter` does.
 fn picker(mut state: AppState, filter: &str) -> Content {
-    state.picker.query = filter.to_string();
+    filter.clone_into(&mut state.picker.query);
     state.picker.query_cursor = filter.chars().count();
     Content::Picker {
         session: Box::new(Session::new(state, None).without_persistence()),

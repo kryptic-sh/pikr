@@ -66,10 +66,10 @@ enum Glob {
 impl Glob {
     fn matches(&self, c: char) -> bool {
         match self {
-            Glob::Char(want) => *want == c,
-            Glob::Any => true,
-            Glob::Star => false,
-            Glob::Class { negated, ranges } => {
+            Self::Char(want) => *want == c,
+            Self::Any => true,
+            Self::Star => false,
+            Self::Class { negated, ranges } => {
                 ranges.iter().any(|&(low, high)| (low..=high).contains(&c)) != *negated
             }
         }

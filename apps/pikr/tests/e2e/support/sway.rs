@@ -91,7 +91,7 @@ impl Sway {
         let display = wait_for_socket(&runtime_dir);
         let keyboard = hold_keyboard(&runtime_dir, &display);
 
-        Sway {
+        Self {
             child,
             keyboard,
             runtime_dir,

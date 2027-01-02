@@ -112,10 +112,7 @@ impl History {
     /// that want to render the full list (e.g. calc mode shows past
     /// expressions as result rows).
     pub fn list(&self, mode: ModeKind) -> &[String] {
-        self.modes
-            .get(mode.as_str())
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+        self.modes.get(mode.as_str()).map_or(&[], Vec::as_slice)
     }
 
     /// Number of entries stored for `mode`.

@@ -112,3 +112,6 @@ sha2 = "0.11"     # SHA-256 cache-key derivation for icon-cache filenames
 [dev-dependencies]
 libc = "0.2"
 tempfile.workspace = true
+
+[lints]
+workspace = true

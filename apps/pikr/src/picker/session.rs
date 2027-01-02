@@ -105,7 +105,7 @@ impl Session {
     /// Arms a pending `redraws` transition as a mode switch does, for tests
     /// that drive `Window::run` without touching disk or network.
     #[cfg(test)]
-    pub(crate) fn set_pending_redraws(&mut self, redraws: Option<std::sync::mpsc::Receiver<()>>) {
+    pub fn set_pending_redraws(&mut self, redraws: Option<std::sync::mpsc::Receiver<()>>) {
         self.pending_redraws = Some(redraws);
     }
 
@@ -116,7 +116,7 @@ impl Session {
             return;
         }
         let entries: Vec<Arc<Entry>> = entries.iter().cloned().map(Arc::new).collect();
-        self.app.dmenu_entries = entries.clone();
+        self.app.dmenu_entries.clone_from(&entries);
         self.app.set_entries(entries);
         self.app.rerank();
         self.loading = None;
@@ -139,7 +139,7 @@ impl Session {
 
     /// This session with [`Session::pending_saves`] returning `(None, None)`.
     #[cfg(test)]
-    pub(crate) fn without_persistence(mut self) -> Self {
+    pub fn without_persistence(mut self) -> Self {
         self.persist = false;
         self
     }

@@ -4,17 +4,16 @@
 /// Char-index → byte-offset into `s`. Clamps past-the-end to `s.len()`.
 /// All caret math runs in char indices (codepoint-aware); String operations
 /// need byte offsets.
-pub(crate) fn char_idx_to_byte(s: &str, char_idx: usize) -> usize {
+pub fn char_idx_to_byte(s: &str, char_idx: usize) -> usize {
     s.char_indices()
         .nth(char_idx)
-        .map(|(b, _)| b)
-        .unwrap_or(s.len())
+        .map_or_else(|| s.len(), |(b, _)| b)
 }
 
 /// Ctrl-W word boundary: walk back from `cur` (char index), skip trailing
 /// whitespace, then skip the run of non-whitespace before it. Returns the
 /// new caret position.
-pub(crate) fn word_boundary_back(s: &str, cur: usize) -> usize {
+pub fn word_boundary_back(s: &str, cur: usize) -> usize {
     let chars: Vec<char> = s.chars().collect();
     let mut i = cur.min(chars.len());
     while i > 0 && chars[i - 1].is_whitespace() {
@@ -29,7 +28,7 @@ pub(crate) fn word_boundary_back(s: &str, cur: usize) -> usize {
 /// Replace every character in `text` with ● (U+25CF) when `enabled` is true.
 /// The returned `String` has the same codepoint count as `text` so cursor
 /// positioning stays correct.
-pub(crate) fn mask_password(enabled: bool, text: &str) -> String {
+pub fn mask_password(enabled: bool, text: &str) -> String {
     if enabled {
         "\u{25CF}".repeat(text.chars().count())
     } else {
@@ -39,7 +38,7 @@ pub(crate) fn mask_password(enabled: bool, text: &str) -> String {
 
 /// Empty-state hint for a query with no matching rows. `--password` draws
 /// no list, so this never echoes a secret.
-pub(crate) fn empty_state_text(query: &str) -> String {
+pub fn empty_state_text(query: &str) -> String {
     if query.is_empty() {
         "No entries.".to_owned()
     } else {

@@ -195,7 +195,7 @@ impl AppState {
         self.switch_mode_with(mode, crate::modes::build, crate::modes::calc::load_rates)
     }
 
-    pub(crate) fn switch_mode_with(
+    pub fn switch_mode_with(
         &mut self,
         mode: ModeKind,
         build: impl FnOnce(ModeKind) -> Box<dyn crate::modes::Mode>,
@@ -230,7 +230,7 @@ impl AppState {
     }
 }
 
-pub(crate) fn rerank_if_query_changed(
+pub fn rerank_if_query_changed(
     previous: Option<&str>,
     current: &str,
     rerank: impl FnOnce(),
@@ -243,13 +243,13 @@ pub(crate) fn rerank_if_query_changed(
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+pub mod tests {
     use super::*;
     use std::cell::Cell;
 
     /// An `AppState` with in-memory usage/history and no disk state, for
     /// driving `rerank` without a window.
-    pub(crate) fn app_state(cli_mode: ModeKind, labels: &[&str], password: bool) -> AppState {
+    pub fn app_state(cli_mode: ModeKind, labels: &[&str], password: bool) -> AppState {
         let entries: Vec<Arc<Entry>> = labels.iter().map(|l| Arc::new(Entry::stdout(*l))).collect();
         AppState::new(
             cli_mode,
@@ -262,7 +262,7 @@ pub(crate) mod tests {
     }
 
     fn ranked_with_query(mut state: AppState, query: &str) -> AppState {
-        state.picker.query = query.to_owned();
+        query.clone_into(&mut state.picker.query);
         state.rerank();
         state
     }
@@ -366,7 +366,7 @@ pub(crate) mod tests {
         assert_eq!(converted.note.as_deref(), Some("rates: ECB 2026-11-12"));
         assert_eq!(state.matches.len(), 2);
 
-        state.picker.query = "2,5 + 3,5".to_owned();
+        "2,5 + 3,5".clone_into(&mut state.picker.query);
         state.rerank();
         assert_eq!(state.entries[state.matches[0].index].label, "2,5 + 3,5 = 6");
         assert_eq!(
@@ -374,7 +374,7 @@ pub(crate) mod tests {
             crate::modes::Payload::Answer("6".into())
         );
 
-        state.picker.query = "100 USD to EUR".to_owned();
+        "100 USD to EUR".clone_into(&mut state.picker.query);
         state.rerank();
         let live = &state.entries[state.matches[0].index];
         assert_eq!(live.description.as_deref(), Some("rates: ECB 2026-11-12"));

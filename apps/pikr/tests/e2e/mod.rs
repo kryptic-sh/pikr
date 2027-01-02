@@ -38,8 +38,7 @@ fn require_tools() -> bool {
         if std::process::Command::new("which")
             .arg(tool)
             .output()
-            .map(|o| !o.status.success())
-            .unwrap_or(true)
+            .map_or(true, |o| !o.status.success())
         {
             eprintln!("SKIP: `{tool}` not found on PATH");
             return false;

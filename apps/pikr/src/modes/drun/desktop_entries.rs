@@ -37,7 +37,7 @@ use std::path::{
 /// `$XDG_DATA_DIRS` would have put them. A flatpak dir already in
 /// `$XDG_DATA_DIRS` (the login-shell case) collapses into that earlier
 /// position rather than carrying a duplicate.
-pub(crate) fn application_dirs(
+pub fn application_dirs(
     xdg: impl IntoIterator<Item = PathBuf>,
     flatpak_shares: impl IntoIterator<Item = PathBuf>,
 ) -> Vec<PathBuf> {
@@ -66,7 +66,7 @@ pub fn collect() -> Result<Vec<Entry>> {
 /// [`collect`] with its environment inputs injected: the XDG applications
 /// dirs, the Flatpak installations' exported `exports/share` roots, and
 /// the cache file to probe and write (`None` disables the cache).
-pub(crate) fn collect_in(
+pub fn collect_in(
     xdg: impl IntoIterator<Item = PathBuf>,
     flatpak_shares: impl IntoIterator<Item = PathBuf>,
     cache: Option<PathBuf>,
@@ -145,7 +145,7 @@ impl ShowIf {
                 .map(str::to_string)
                 .collect()
         };
-        ShowIf {
+        Self {
             try_exec: de.try_exec().map(str::to_string),
             only_show_in: de.only_show_in().map(names),
             not_show_in: de.not_show_in().map(names).unwrap_or_default(),
@@ -233,8 +233,7 @@ pub fn entries_from(paths: impl IntoIterator<Item = PathBuf>, locales: &[String]
 
         let label = de
             .name(locales)
-            .map(|s| s.into_owned())
-            .unwrap_or_else(|| program.clone());
+            .map_or_else(|| program.clone(), |s| s.into_owned());
 
         let description = de
             .generic_name(locales)
@@ -282,7 +281,7 @@ pub fn insert_first<T>(by_id: &mut HashMap<String, T>, id: String, entry: T) {
 /// falls back by stripping at `_` only — so a lone `sr_RS@latin` would
 /// jump straight to `sr` and skip a `Name[sr_RS]` key. The explicit chain
 /// restores the territory-only step.
-pub(crate) fn pick_locale(get: impl Fn(&str) -> Option<String>) -> Vec<String> {
+pub fn pick_locale(get: impl Fn(&str) -> Option<String>) -> Vec<String> {
     for var in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Some(v) = get(var) {
             // POSIX: `lang[_TERRITORY][.codeset][@modifier]`. The modifier
@@ -319,7 +318,7 @@ pub(crate) fn pick_locale(get: impl Fn(&str) -> Option<String>) -> Vec<String> {
     Vec::new()
 }
 
-pub(crate) fn current_locales() -> Vec<String> {
+pub fn current_locales() -> Vec<String> {
     pick_locale(|v| std::env::var(v).ok())
 }
 

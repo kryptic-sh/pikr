@@ -147,7 +147,7 @@ impl View {
             .preedit
             .cursor
             .filter(|&i| preedit.is_char_boundary(i))
-            .unwrap_or(preedit.len());
+            .unwrap_or_else(|| preedit.len());
         let composing = [
             mask_password(app.password, &preedit[..at]),
             mask_password(app.password, &preedit[at..]),
@@ -477,7 +477,7 @@ mod tests {
                 Some("banana-icon".to_owned())
             ]
         );
-        session.app.picker.query = "ch".to_owned();
+        "ch".clone_into(&mut session.app.picker.query);
         session.app.rerank();
         assert_eq!(first_page_icons(&session), [Some("cherry-icon".to_owned())]);
     }

@@ -103,8 +103,7 @@ fn external_e2e_time_within_500ms() {
         if std::process::Command::new("which")
             .arg(tool)
             .output()
-            .map(|o| !o.status.success())
-            .unwrap_or(true)
+            .map_or(true, |o| !o.status.success())
         {
             eprintln!("{tool} not on PATH — skipping startup gate");
             return;
