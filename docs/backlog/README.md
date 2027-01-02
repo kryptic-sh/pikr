@@ -8,10 +8,6 @@ deletes its file and its line.
 
 - [Decide the Alpine package's X11 dependencies](alpine-x11-libraries.md)
 
-## Work queue
-
-- [Resume 0.12.0 refactor, accept-latency, and release batch](release-0-12-batch.md)
-
 ## CI and dependencies
 
 - [Drop the `zbus` advisories once AccessKit is on `zbus` 6](accesskit-zbus-6.md)
