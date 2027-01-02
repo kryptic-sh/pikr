@@ -4,6 +4,8 @@
 
 use std::sync::Arc;
 
+use clap::ValueEnum;
+
 use crate::cli::ModeKind;
 use crate::modes::{
     Entry,
@@ -309,16 +311,12 @@ impl Session {
         match key {
             Key::Named(NamedKey::Escape) => {}
             Key::Named(NamedKey::Enter) => {
-                let mode = match buf.trim() {
-                    "calc" => ModeKind::Calc,
-                    "clipboard" => ModeKind::Clipboard,
-                    "dmenu" => ModeKind::Dmenu,
-                    "drun" => ModeKind::Drun,
-                    "emoji" => ModeKind::Emoji,
-                    "run" => ModeKind::Run,
-                    "ssh" => ModeKind::Ssh,
-                    "q" | "q!" => return Outcome::exit(Vec::new(), 0),
-                    _ => return Outcome::Continue,
+                let cmd = buf.trim();
+                if matches!(cmd, "q" | "q!") {
+                    return Outcome::exit(Vec::new(), 0);
+                }
+                let Ok(mode) = ModeKind::from_str(cmd, false) else {
+                    return Outcome::Continue;
                 };
                 if self.loading.is_some() {
                     // The `--loading` rows are this list's, still being

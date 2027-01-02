@@ -235,11 +235,19 @@ pub enum ModeKind {
 }
 
 impl ModeKind {
-    /// Lowercase the Debug repr — the key under which frecency/history store
-    /// this mode, matching the status bar's mode-name label and staying
-    /// stable across `ModeKind` reorderings.
-    pub(crate) fn key(self) -> String {
-        format!("{self:?}").to_lowercase()
+    /// Stored history and frecency key for this mode, matching the status bar's
+    /// mode-name label. Explicit string literals keep stored state keys stable
+    /// across `ModeKind` renames or reorderings.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Drun => "drun",
+            Self::Run => "run",
+            Self::Dmenu => "dmenu",
+            Self::Ssh => "ssh",
+            Self::Emoji => "emoji",
+            Self::Clipboard => "clipboard",
+            Self::Calc => "calc",
+        }
     }
 }
 
@@ -536,5 +544,21 @@ mod tests {
         let cli = parse(&["--width", "800", "--lines", "10"]);
         assert_eq!(cli.width, Some(800));
         assert_eq!(cli.lines, Some(10));
+    }
+
+    #[test]
+    fn mode_kind_as_str_pins_every_stored_key() {
+        for mode in ModeKind::value_variants() {
+            let expected = match mode {
+                ModeKind::Drun => "drun",
+                ModeKind::Run => "run",
+                ModeKind::Dmenu => "dmenu",
+                ModeKind::Ssh => "ssh",
+                ModeKind::Emoji => "emoji",
+                ModeKind::Clipboard => "clipboard",
+                ModeKind::Calc => "calc",
+            };
+            assert_eq!(mode.as_str(), expected);
+        }
     }
 }

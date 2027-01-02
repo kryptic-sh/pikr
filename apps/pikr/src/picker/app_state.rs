@@ -177,11 +177,11 @@ impl AppState {
         // also benefits — that's when you want the launcher to show the
         // app you actually launch every day first.
         let now = std::time::SystemTime::now();
-        let mode_key = self.cli_mode.key();
+        let mode_key = self.cli_mode.as_str();
         for m in &mut ranked {
             let bonus = self
                 .usage
-                .bonus_for_key(&mode_key, &self.usage_keys[m.index], now);
+                .bonus_for_key(mode_key, &self.usage_keys[m.index], now);
             m.score = m.score.saturating_add(bonus);
         }
         ranked.sort_by(|a, b| b.score.cmp(&a.score).then(a.index.cmp(&b.index)));

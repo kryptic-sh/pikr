@@ -91,7 +91,7 @@ impl History {
             return;
         }
         self.pushed.push((mode, q.to_string()));
-        let list = self.modes.entry(mode.key()).or_default();
+        let list = self.modes.entry(mode.as_str().to_owned()).or_default();
         list.retain(|h| h != q);
         list.insert(0, q.to_string());
         if list.len() > HISTORY_CAPACITY {
@@ -102,7 +102,10 @@ impl History {
     /// Lookup the `index`-th most recent entry for `mode`. `index = 0` →
     /// most recent. Returns `None` past the end.
     pub fn get(&self, mode: ModeKind, index: usize) -> Option<&str> {
-        self.modes.get(&mode.key())?.get(index).map(String::as_str)
+        self.modes
+            .get(mode.as_str())?
+            .get(index)
+            .map(String::as_str)
     }
 
     /// Most-recent-first slice of every stored entry for `mode`, for callers
@@ -110,14 +113,14 @@ impl History {
     /// expressions as result rows).
     pub fn list(&self, mode: ModeKind) -> &[String] {
         self.modes
-            .get(&mode.key())
+            .get(mode.as_str())
             .map(Vec::as_slice)
             .unwrap_or(&[])
     }
 
     /// Number of entries stored for `mode`.
     pub fn len(&self, mode: ModeKind) -> usize {
-        self.modes.get(&mode.key()).map_or(0, Vec::len)
+        self.modes.get(mode.as_str()).map_or(0, Vec::len)
     }
 }
 

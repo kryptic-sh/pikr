@@ -318,11 +318,11 @@ fn status_bar(ui: &mut Ui, app: &AppState) {
         };
         ui.span(chip, label, &[]);
         let mode_name = if app.password {
-            "password".to_string()
+            "password"
         } else {
-            app.cli_mode.key()
+            app.cli_mode.as_str()
         };
-        ui.span(".mode-name", mode_name.as_str(), &[]);
+        ui.span(".mode-name", mode_name, &[]);
         ui.block(".spacer", &[], |_| {});
         if !app.lists_rows() {
             return;

@@ -81,7 +81,7 @@ impl Usage {
     /// wrote (see [`Usage::record`]), so the next save removes it.
     fn load_from(path: &Path) -> Self {
         let mut usage: Self = crate::picker::read_state_toml(path);
-        usage.modes.remove(&ModeKind::Clipboard.key());
+        usage.modes.remove(ModeKind::Clipboard.as_str());
         usage
     }
 
@@ -163,8 +163,9 @@ impl Usage {
         }
         let now = unix_seconds(SystemTime::now());
         let key = payload_key(payload);
-        self.recorded.push((cli_mode.key(), key.clone(), now));
-        self.bump(cli_mode.key(), key, now);
+        self.recorded
+            .push((cli_mode.as_str().to_owned(), key.clone(), now));
+        self.bump(cli_mode.as_str().to_owned(), key, now);
     }
 
     /// One more use of `key` in `mode`, at `when`.
@@ -266,7 +267,7 @@ mod tests {
         let usage = Usage::default();
         let payload = Payload::Stdout("never-seen".into());
         assert_eq!(
-            usage.bonus(&ModeKind::Drun.key(), &payload, SystemTime::now()),
+            usage.bonus(ModeKind::Drun.as_str(), &payload, SystemTime::now()),
             0
         );
     }
@@ -279,7 +280,7 @@ mod tests {
             args: vec!["%U".into()],
         };
         usage.record(ModeKind::Drun, &payload);
-        let bonus = usage.bonus(&ModeKind::Drun.key(), &payload, SystemTime::now());
+        let bonus = usage.bonus(ModeKind::Drun.as_str(), &payload, SystemTime::now());
         assert!(bonus > 0, "freshly-accepted entry must get a bonus");
     }
 
@@ -295,8 +296,8 @@ mod tests {
         usage.record(ModeKind::Drun, &payload);
         let now = SystemTime::now();
         let key = payload_key(&payload);
-        let via_payload = usage.bonus(&ModeKind::Drun.key(), &payload, now);
-        let via_key = usage.bonus_for_key(&ModeKind::Drun.key(), &key, now);
+        let via_payload = usage.bonus(ModeKind::Drun.as_str(), &payload, now);
+        let via_key = usage.bonus_for_key(ModeKind::Drun.as_str(), &key, now);
         assert_eq!(via_payload, via_key);
         assert!(via_key > 0, "recorded payload must get a bonus");
     }
@@ -306,11 +307,11 @@ mod tests {
         let mut usage = Usage::default();
         let payload = Payload::Stdout("foo".into());
         usage.record(ModeKind::Run, &payload);
-        let one = usage.bonus(&ModeKind::Run.key(), &payload, SystemTime::now());
+        let one = usage.bonus(ModeKind::Run.as_str(), &payload, SystemTime::now());
         for _ in 0..4 {
             usage.record(ModeKind::Run, &payload);
         }
-        let five = usage.bonus(&ModeKind::Run.key(), &payload, SystemTime::now());
+        let five = usage.bonus(ModeKind::Run.as_str(), &payload, SystemTime::now());
         assert!(
             five > one,
             "5 accepts should outweigh 1 (got {one} vs {five})"
@@ -345,9 +346,9 @@ mod tests {
         let mut usage = Usage::default();
         let payload = Payload::Stdout("foo".into());
         usage.record(ModeKind::Drun, &payload);
-        assert!(usage.bonus(&ModeKind::Drun.key(), &payload, SystemTime::now()) > 0);
+        assert!(usage.bonus(ModeKind::Drun.as_str(), &payload, SystemTime::now()) > 0);
         assert_eq!(
-            usage.bonus(&ModeKind::Ssh.key(), &payload, SystemTime::now()),
+            usage.bonus(ModeKind::Ssh.as_str(), &payload, SystemTime::now()),
             0
         );
     }
@@ -557,7 +558,7 @@ mod tests {
         usage.record(ModeKind::Emoji, &payload);
         let text = toml::to_string(&usage).unwrap();
         let back: Usage = toml::from_str(&text).unwrap();
-        assert!(back.bonus(&ModeKind::Emoji.key(), &payload, SystemTime::now()) > 0);
+        assert!(back.bonus(ModeKind::Emoji.as_str(), &payload, SystemTime::now()) > 0);
     }
 
     #[test]
