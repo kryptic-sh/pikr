@@ -4,6 +4,7 @@
 pub mod font_lookup;
 pub mod gpu;
 pub mod gpu_choice;
+mod icon_atlas;
 pub mod keyboard;
 mod query_line;
 pub mod run;
