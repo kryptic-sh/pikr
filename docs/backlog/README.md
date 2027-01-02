@@ -7,7 +7,11 @@ deletes its file and its line.
 ## Waiting on the owner
 
 - [Decide the Alpine package's X11 dependencies](alpine-x11-libraries.md)
-- [Answer the refactor plan's questions](refactor-plan-decisions.md)
+
+## Work queue
+
+- [Resume 0.12.0 refactor, accept-latency, and release batch](release-0-12-batch.md)
+- [Speed up accept-to-launch latency under load](accept-launch-latency.md)
 
 ## Modes and calc
 

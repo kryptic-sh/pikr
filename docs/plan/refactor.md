@@ -2,9 +2,10 @@
 
 ## Status
 
-**Planned** 2026-12-23, on the owner's request. Nothing is done. No slice starts
-until the owner says so. It covers all the code in the repository. The rules are
-in [AGENTS.md](../../AGENTS.md): "File size", "Finding a seam", "Splitting is a
+**In progress** 2027-01-02 (owner approved the plan and answered all four
+decisions below; slice 1 is open in PR #55, slice 3 started on parked branch
+`work/s3-ssh-split`). It covers all the code in the repository. The rules are in
+[AGENTS.md](../../AGENTS.md): "File size", "Finding a seam", "Splitting is a
 move", "Rust" and "Naming".
 
 ## Survey
@@ -369,17 +370,12 @@ dispatch `ci.yml` on the branch, before a slice that touches them lands.
 - `xtask` has no task yet. `apps/pikr/src/art.txt` is used by no code; it came
   with the organisation template.
 
-## Decisions for the owner
+## Decisions (answered 2027-01-02)
 
-1. **Rename `--mode` to `--vim-mode`?** `--show` picks what is called a mode
-   everywhere else (`:drun`, the status bar), and `--mode` picks the Vim mode.
-   Options: rename, or keep. Recommended: rename, before 1.0.
-2. **Drop `--filter`'s three aliases?** Options: drop, or keep. Recommended:
-   drop. A flag has one name, and an old one fails loudly.
-3. **One module style.** `modes`, `picker`, `ui` and `calc` use `x/mod.rs`;
-   `ui/run.rs` with `run/headless.rs` does not. Options: `mod.rs` everywhere
-   (one file moves) or `x.rs` everywhere (four move). Recommended: `mod.rs`.
-   Slices 3, 4 and 5 assume it.
-4. **Split `ci.yml`?** Release jobs could become a reusable `release.yml`. That
-   renames every release check and splits the two verdict jobs. Recommended:
-   leave it.
+1. **Rename `--mode` to `--vim-mode`?** **Decided: rename** (breaking; bumps
+   release to `0.12.0`).
+2. **Drop `--filter`'s three aliases (`--query`, `--prefill`, `--input-text`)?**
+   **Decided: drop** (breaking).
+3. **One module style.** **Decided: `mod.rs` everywhere** (matches `modes/`,
+   `picker/`, `ui/`, `calc/`; moves `ui/run.rs` to `ui/run/mod.rs`).
+4. **Split `ci.yml`?** **Decided: leave `ci.yml` as one file.**
