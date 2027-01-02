@@ -1,6 +1,7 @@
 //! Picker — selection state, vim keymap, fuzzy matcher.
 
 pub mod app_state;
+mod calc_rows;
 pub mod frecency;
 pub mod history;
 pub mod icon_theme;
