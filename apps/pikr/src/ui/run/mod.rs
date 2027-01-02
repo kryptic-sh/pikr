@@ -12,6 +12,7 @@ use anyhow::{
     Result,
     anyhow,
 };
+use crcbl_app::gpu_choice::GpuChoice;
 use crcbl_shell::{
     ClipboardRequestId,
     CursorIcon,
@@ -114,7 +115,7 @@ pub struct WindowSpec {
 
 /// Opens the window, runs until the picker finishes, then — window gone —
 /// runs what it chose and exits the process.
-pub fn run(spec: WindowSpec, content: Content, startup_started: Instant) -> Result<()> {
+pub fn run(spec: WindowSpec, mut content: Content, startup_started: Instant) -> Result<()> {
     let (fonts, font_lookup) = start_font_thread(&spec.font_family);
     let icons = start_icon_thread(spec.icon_theme.as_deref(), &content);
     let (mut shell, window, mut gpu, early) = open_window_and_gpu(&spec)?;
@@ -134,26 +135,109 @@ pub fn run(spec: WindowSpec, content: Content, startup_started: Instant) -> Resu
         &mut gpu,
         startup_started,
     )
-    .and_then(|mut w| w.run(content, early));
+    .and_then(|mut w| w.run(&mut content, early));
     let choice_to_save = gpu.choice_to_save();
+    let code = finish_run(
+        outcome,
+        (shell, gpu),
+        |shell| {
+            // Best-effort hide before GPU teardown; `close_shell` drops the
+            // window next anyway, and Wayland's `set_visible` is a no-op.
+            let _ = shell.set_visible(window, false);
+        },
+        Gpu::destroy,
+        drop,
+        modes::execute,
+        || finish_exit(&content, choice_to_save, font_lookup),
+    )?;
+    std::process::exit(code);
+}
+
+fn finish_run<S, G>(
+    outcome: Result<(Vec<modes::Payload>, i32)>,
+    (mut shell, gpu): (S, G),
+    hide: impl FnOnce(&mut S),
+    destroy_gpu: impl FnOnce(G),
+    close_shell: impl FnOnce(S),
+    mut execute: impl FnMut(&modes::Payload) -> Result<()>,
+    persist: impl FnOnce(),
+) -> Result<i32> {
+    let exit_started = Instant::now();
+    hide(&mut shell);
     // The surface goes before the window it was made from.
-    gpu.destroy();
-    drop(shell);
+    destroy_gpu(gpu);
+    tracing::debug!(
+        elapsed_ms = exit_started.elapsed().as_millis(),
+        "exit gpu destroyed"
+    );
+    close_shell(shell);
+    tracing::debug!(
+        elapsed_ms = exit_started.elapsed().as_millis(),
+        "exit window closed"
+    );
     let (payloads, code) = outcome?;
     for payload in &payloads {
-        if let Err(e) = modes::execute(payload) {
+        if let Err(e) = execute(payload) {
             eprintln!("pikr: execute error: {e}");
         }
     }
-    // After the chosen program has started, since finding the choice's
-    // driver loads every installed one.
-    if let Some(choice) = choice_to_save {
-        gpu_choice::save(choice);
-    }
-    // Long done in all but a launch that closes at once; exiting under it
-    // would leave its temporary state file behind.
-    let _ = font_lookup.join();
-    std::process::exit(code);
+    tracing::debug!(
+        elapsed_ms = exit_started.elapsed().as_millis(),
+        "exit payloads executed"
+    );
+    persist();
+    tracing::debug!(
+        elapsed_ms = exit_started.elapsed().as_millis(),
+        "exit state saved"
+    );
+    Ok(code)
+}
+
+fn finish_exit(
+    content: &Content,
+    choice_to_save: Option<GpuChoice>,
+    font_lookup: std::thread::JoinHandle<()>,
+) {
+    let (usage, history) = match content {
+        Content::Picker { session, .. } => session.pending_saves(),
+        Content::Message(_) => (None, None),
+    };
+    run_post_launch_tasks(
+        usage.map(|u| move || u.save()),
+        history.map(|h| move || h.save()),
+        choice_to_save.map(|c| {
+            move || {
+                // After the chosen program has started, since finding the
+                // choice's driver loads every installed one.
+                gpu_choice::save(c);
+            }
+        }),
+        || {
+            // Long done in all but a launch that closes at once; exiting under
+            // it would leave its temporary state file behind.
+            let _ = font_lookup.join();
+        },
+    );
+}
+
+fn run_post_launch_tasks(
+    save_usage: Option<impl FnOnce() + Send>,
+    save_history: Option<impl FnOnce() + Send>,
+    save_gpu_choice: Option<impl FnOnce() + Send>,
+    join_font_lookup: impl FnOnce(),
+) {
+    std::thread::scope(|scope| {
+        if let Some(task) = save_usage {
+            scope.spawn(task);
+        }
+        if let Some(task) = save_history {
+            scope.spawn(task);
+        }
+        if let Some(task) = save_gpu_choice {
+            scope.spawn(task);
+        }
+        join_font_lookup();
+    });
 }
 
 /// Finding and reading the fonts overlaps opening the window and the GPU,
@@ -311,14 +395,14 @@ impl<'a> Window<'a> {
     /// `early` are events pumped before the window loop started.
     fn run(
         &mut self,
-        mut content: Content,
+        content: &mut Content,
         mut early: Vec<ShellEvent>,
     ) -> Result<(Vec<modes::Payload>, i32)> {
-        self.sync_text_input(&content)?;
+        self.sync_text_input(content)?;
         self.update_input_region()?;
         // `--loading` rows and files landing, and whether their arrival wakes
         // the loop.
-        let (mut arrived, mut landing) = match &mut content {
+        let (mut arrived, mut landing) = match content {
             Content::Picker {
                 pending, redraws, ..
             } => (
@@ -330,14 +414,14 @@ impl<'a> Window<'a> {
 
         let mut dirty = true;
         loop {
-            dirty |= Self::take_background_news(&mut content, &mut arrived, &mut landing)?;
+            dirty |= Self::take_background_news(content, &mut arrived, &mut landing)?;
 
-            match self.handle_events(&mut early, &mut content, &mut landing)? {
+            match self.handle_events(&mut early, content, &mut landing)? {
                 Step::Continue(changed) => dirty |= changed,
                 Step::Exit(payloads, code) => return Ok((payloads, code)),
             }
 
-            self.sync_text_input(&content)?;
+            self.sync_text_input(content)?;
 
             if self.focused && Instant::now() >= self.blink_at {
                 self.view.blink_on = !self.view.blink_on;
@@ -345,7 +429,7 @@ impl<'a> Window<'a> {
                 dirty = true;
             }
 
-            if self.draw(&content, &mut dirty)? {
+            if self.draw(content, &mut dirty)? {
                 continue;
             }
             let polling =
@@ -419,9 +503,6 @@ impl<'a> Window<'a> {
             exit = Some((Vec::new(), 1));
         }
         if let Some((payloads, code)) = exit {
-            if let Content::Picker { session, .. } = content {
-                session.save();
-            }
             return Ok(Step::Exit(payloads, code));
         }
         Ok(Step::Continue(changed))
@@ -620,5 +701,129 @@ mod tests {
 
         assert_eq!(text_purpose(&picker(true)), Some(TextPurpose::Password));
         assert_eq!(text_purpose(&Content::Message("hi".into())), None);
+    }
+
+    #[test]
+    fn exit_teardown_hides_closes_and_executes_before_saving_state() {
+        use std::cell::RefCell;
+
+        let log = RefCell::new(Vec::new());
+        let payloads = vec![
+            modes::Payload::Stdout("one".into()),
+            modes::Payload::Stdout("two".into()),
+        ];
+        let code = finish_run(
+            Ok((payloads, 7)),
+            ((), ()),
+            |_| log.borrow_mut().push("hide".to_owned()),
+            |_| log.borrow_mut().push("destroy_gpu".to_owned()),
+            |_| log.borrow_mut().push("close_shell".to_owned()),
+            |payload| {
+                if let modes::Payload::Stdout(text) = payload {
+                    log.borrow_mut().push(format!("execute:{text}"));
+                }
+                Ok(())
+            },
+            || log.borrow_mut().push("persist".to_owned()),
+        )
+        .unwrap();
+        assert_eq!(code, 7);
+        assert_eq!(
+            *log.borrow(),
+            [
+                "hide",
+                "destroy_gpu",
+                "close_shell",
+                "execute:one",
+                "execute:two",
+                "persist",
+            ]
+        );
+    }
+
+    #[test]
+    fn exit_teardown_cleans_up_without_executing_or_saving_on_error() {
+        use std::cell::RefCell;
+
+        let log = RefCell::new(Vec::new());
+        let err = finish_run(
+            Err(anyhow!("loop failed")),
+            ((), ()),
+            |_| log.borrow_mut().push("hide"),
+            |_| log.borrow_mut().push("destroy_gpu"),
+            |_| log.borrow_mut().push("close_shell"),
+            |_| {
+                log.borrow_mut().push("execute");
+                Ok(())
+            },
+            || log.borrow_mut().push("persist"),
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("loop failed"), "{err}");
+        assert_eq!(*log.borrow(), ["hide", "destroy_gpu", "close_shell"]);
+    }
+
+    #[test]
+    fn post_launch_tasks_run_concurrently() {
+        const TIMEOUT: Duration = Duration::from_secs(5);
+        let (started_tx, started_rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let (release_usage_tx, release_usage_rx) = mpsc::channel();
+        let (release_history_tx, release_history_rx) = mpsc::channel();
+        let (release_gpu_tx, release_gpu_rx) = mpsc::channel();
+
+        let task = |name: &'static str,
+                    started_tx: mpsc::Sender<&'static str>,
+                    release_rx: mpsc::Receiver<()>,
+                    done_tx: mpsc::Sender<&'static str>| {
+            move || {
+                started_tx.send(name).unwrap();
+                release_rx
+                    .recv_timeout(TIMEOUT)
+                    .expect("join_font_lookup should release concurrent task");
+                done_tx.send(name).unwrap();
+            }
+        };
+
+        run_post_launch_tasks(
+            Some(task(
+                "usage",
+                started_tx.clone(),
+                release_usage_rx,
+                done_tx.clone(),
+            )),
+            Some(task(
+                "history",
+                started_tx.clone(),
+                release_history_rx,
+                done_tx.clone(),
+            )),
+            Some(task("gpu", started_tx, release_gpu_rx, done_tx.clone())),
+            || {
+                let mut started: Vec<_> = (0..3)
+                    .map(|_| {
+                        started_rx
+                            .recv_timeout(TIMEOUT)
+                            .expect("all three spawned tasks should start while font lookup joins")
+                    })
+                    .collect();
+                started.sort_unstable();
+                assert_eq!(started, ["gpu", "history", "usage"]);
+                release_usage_tx.send(()).unwrap();
+                release_history_tx.send(()).unwrap();
+                release_gpu_tx.send(()).unwrap();
+                done_tx.send("font").unwrap();
+            },
+        );
+
+        let mut done: Vec<_> = (0..4)
+            .map(|_| {
+                done_rx
+                    .recv_timeout(TIMEOUT)
+                    .expect("all post-launch tasks should finish")
+            })
+            .collect();
+        done.sort_unstable();
+        assert_eq!(done, ["font", "gpu", "history", "usage"]);
     }
 }

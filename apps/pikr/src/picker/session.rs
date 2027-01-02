@@ -18,6 +18,8 @@ use crate::picker::app_state::{
     rerank_if_query_changed,
     selection_range,
 };
+use crate::picker::frecency::Usage;
+use crate::picker::history::History;
 use crate::picker::input::{
     Key,
     Modifiers,
@@ -41,8 +43,9 @@ const PAGE_ROWS: usize = 10;
 pub enum Outcome {
     /// Keep running; redraw from the session's state.
     Continue,
-    /// Save state with [`Session::save`], run `payloads` in order, then exit
-    /// the process with `code`.
+    /// Hide and close the window, run `payloads` in order, save any state
+    /// returned by [`Session::pending_saves`], then exit the process with
+    /// `code`.
     Exit { payloads: Vec<Payload>, code: i32 },
     /// Read the clipboard's text and hand it to [`Session::paste`].
     Paste,
@@ -69,8 +72,9 @@ pub struct Session {
     ranked_query: Option<String>,
     usage_dirty: bool,
     history_dirty: bool,
-    /// Off in tests that run the frontend's loop, which calls [`Session::save`]
-    /// on exit: they must not write the user's state files.
+    /// Off in tests that run the frontend's loop so [`Session::pending_saves`]
+    /// returns `(None, None)` instead of letting a caller write the user's
+    /// state files.
     #[cfg(test)]
     persist: bool,
     /// `redraws` receiver from the latest mode switch (`Some(None)` drops the
@@ -124,24 +128,22 @@ impl Session {
         self.loading = None;
     }
 
-    /// Writes frecency and history if this session changed them. Called by
-    /// the frontend before it acts on [`Outcome::Exit`]; tests that run the
-    /// frontend turn it off with [`Session::without_persistence`], so they
-    /// don't touch the user's state files.
-    pub fn save(&self) {
+    /// Frecency and query history that changed during this session and should
+    /// be saved after closing the window and launching `payloads`. Tests that
+    /// drive the frontend turn this off with [`Session::without_persistence`],
+    /// so they don't touch the user's state files.
+    pub fn pending_saves(&self) -> (Option<&Usage>, Option<&History>) {
         #[cfg(test)]
         if !self.persist {
-            return;
+            return (None, None);
         }
-        if self.usage_dirty {
-            self.app.usage.save();
-        }
-        if self.history_dirty {
-            self.app.history.save();
-        }
+        (
+            self.usage_dirty.then_some(&self.app.usage),
+            self.history_dirty.then_some(&self.app.history),
+        )
     }
 
-    /// This session with [`Session::save`] turned off.
+    /// This session with [`Session::pending_saves`] returning `(None, None)`.
     #[cfg(test)]
     pub(crate) fn without_persistence(mut self) -> Self {
         self.persist = false;

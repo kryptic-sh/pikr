@@ -29,7 +29,5 @@ Remaining work for the `0.12.0` release:
    and fast-forward `main` for Batch 1.
 2. Complete [refactor.md](../plan/refactor.md) slices 2–19 (all 4 owner
    decisions are recorded in the plan).
-3. Implement [accept-launch-latency.md](accept-launch-latency.md) after slice 9
-   so `ui/run` is not moved or cut twice.
-4. Prune the backlog and cut `0.12.0` via BCTP (minor bump for the breaking CLI
+3. Prune the backlog and cut `0.12.0` via BCTP (minor bump for the breaking CLI
    flag renames in slice 15).

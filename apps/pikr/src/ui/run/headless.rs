@@ -72,7 +72,7 @@ fn shifted(code: KeyCode) -> Input {
 /// Runs `content` through pikr's window loop, feeding it `input` and then a
 /// close request, and returns what the loop chose to run and its exit code.
 /// The close request ends a run the input left open, with exit 1.
-fn run(content: Content, input: &[Input]) -> (Vec<Payload>, i32) {
+fn run(mut content: Content, input: &[Input]) -> (Vec<Payload>, i32) {
     with_window(
         VISIBLE_ROWS,
         |shell, window| {
@@ -113,7 +113,7 @@ fn run(content: Content, input: &[Input]) -> (Vec<Payload>, i32) {
             }
             shell.request_close(window).unwrap();
         },
-        |window, early| window.run(content, early),
+        |window, early| window.run(&mut content, early),
     )
 }
 
@@ -526,7 +526,7 @@ impl Watch {
 /// Whether `content` draws again, with no input, once its first frame is
 /// done, for each of [`WATCH_ROUNDS`] rounds: with `redraw`, after messages
 /// sent on `tx` say files the rows draw from have landed.
-fn watch_redraws(content: Content, tx: mpsc::Sender<()>, redraw: bool) -> bool {
+fn watch_redraws(mut content: Content, tx: mpsc::Sender<()>, redraw: bool) -> bool {
     let drew = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&drew);
     with_window(
@@ -542,7 +542,7 @@ fn watch_redraws(content: Content, tx: mpsc::Sender<()>, redraw: bool) -> bool {
             };
             shell.schedule(0, move |shell| watch.pump(shell));
         },
-        |window, early| window.run(content, early),
+        |window, early| window.run(&mut content, early),
     );
     drew.load(Ordering::SeqCst)
 }
@@ -632,7 +632,7 @@ fn losing_the_focus_it_had_closes_pikr_with_exit_1() {
             shell.set_focus(window, true).unwrap();
             shell.set_focus(window, false).unwrap();
         },
-        |window, early| window.run(picker(fruit(), "ban"), early),
+        |window, early| window.run(&mut picker(fruit(), "ban"), early),
     );
     let elapsed = started.elapsed();
     assert_eq!(got, (Vec::new(), 1));
@@ -818,5 +818,36 @@ fn kb_custom_confirm_card() {
         run(picker(bound(), "zzz"), &[key(RIGHT), key(RETURN)]),
         (stdout("zzz"), 10),
         "with no match the card prints the query"
+    );
+}
+
+#[test]
+fn accepting_an_entry_leaves_dirty_state_for_post_launch_save() {
+    let mut content = Content::Picker {
+        session: Box::new(Session::new(fruit(), None)),
+        pending: None,
+        redraws: None,
+    };
+    let (payloads, code) = with_window(
+        VISIBLE_ROWS,
+        |shell, window| {
+            shell.commit_text(window, "ban").unwrap();
+            shell.key_press(window, RETURN).unwrap();
+            shell.request_close(window).unwrap();
+        },
+        |window, early| window.run(&mut content, early),
+    );
+    assert_eq!((payloads, code), (stdout("banana"), 0));
+    let Content::Picker { session, .. } = content else {
+        unreachable!("picker stays a picker");
+    };
+    let (usage, history) = session.pending_saves();
+    assert!(usage.is_some(), "accepted entry marks usage dirty");
+    assert!(history.is_some(), "non-empty query marks history dirty");
+    let disabled = session.without_persistence();
+    let (usage, history) = disabled.pending_saves();
+    assert!(
+        usage.is_none() && history.is_none(),
+        "without_persistence suppresses pending saves"
     );
 }

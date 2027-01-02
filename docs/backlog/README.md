@@ -11,7 +11,6 @@ deletes its file and its line.
 ## Work queue
 
 - [Resume 0.12.0 refactor, accept-latency, and release batch](release-0-12-batch.md)
-- [Speed up accept-to-launch latency under load](accept-launch-latency.md)
 
 ## CI and dependencies
 

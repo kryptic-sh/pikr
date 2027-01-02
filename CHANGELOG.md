@@ -8,6 +8,13 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- Accepting an entry now hides the window, tears down the GPU and shell, and
+  launches the chosen command before writing frecency, query history, and GPU
+  choice concurrently alongside joining the font-lookup thread, keeping state
+  persistence off the perceived accept-to-launch path.
+
 ### Fixed
 
 - Concurrent `calc` exchange-rate refreshes now write to unique temporary files
