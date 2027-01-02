@@ -2,6 +2,11 @@
 
 use clap::ValueEnum;
 
+use crate::picker::query_text::{
+    char_idx_to_byte,
+    word_boundary_back,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum VimMode {
     Normal,
@@ -77,6 +82,110 @@ impl PickerState {
         // prefix must not silently wrap back to a small number in release.
         let next = cur.saturating_mul(10).saturating_add(d as usize);
         self.count = Some(next);
+    }
+
+    /// Replaces the query and puts the caret at its end.
+    pub fn set_query(&mut self, text: String) {
+        self.query_cursor = text.chars().count();
+        self.query = text;
+    }
+
+    pub fn enter_insert(&mut self) {
+        self.visual_anchor = None;
+        self.vim_mode = VimMode::Insert;
+    }
+
+    pub fn append_after(&mut self) {
+        // vim `a`: caret one cell right (clamped), then Insert.
+        let len = self.query.chars().count();
+        self.query_cursor = (self.query_cursor + 1).min(len);
+        self.enter_insert();
+    }
+
+    pub fn append_end(&mut self) {
+        self.query_cursor = self.query.chars().count();
+        self.enter_insert();
+    }
+
+    pub fn insert_start(&mut self) {
+        self.query_cursor = 0;
+        self.enter_insert();
+    }
+
+    pub fn enter_normal(&mut self) {
+        self.visual_anchor = None;
+        self.vim_mode = VimMode::Normal;
+    }
+
+    pub fn enter_visual(&mut self) {
+        self.visual_anchor = Some(self.selected);
+        self.vim_mode = VimMode::Visual;
+    }
+
+    pub fn insert_char(&mut self, c: char) {
+        let byte_idx = char_idx_to_byte(&self.query, self.query_cursor);
+        self.query.insert(byte_idx, c);
+        self.query_cursor += 1;
+    }
+
+    pub fn insert_text(&mut self, text: &str) {
+        let byte_idx = char_idx_to_byte(&self.query, self.query_cursor);
+        self.query.insert_str(byte_idx, text);
+        self.query_cursor += text.chars().count();
+    }
+
+    pub fn backspace(&mut self) {
+        let cur = self.query_cursor;
+        if cur > 0 {
+            let start = char_idx_to_byte(&self.query, cur - 1);
+            let end = char_idx_to_byte(&self.query, cur);
+            self.query.replace_range(start..end, "");
+            self.query_cursor = cur - 1;
+        }
+    }
+
+    pub fn delete_forward(&mut self) {
+        let cur = self.query_cursor;
+        if cur < self.query.chars().count() {
+            let start = char_idx_to_byte(&self.query, cur);
+            let end = char_idx_to_byte(&self.query, cur + 1);
+            self.query.replace_range(start..end, "");
+        }
+    }
+
+    pub fn cursor_left(&mut self) {
+        self.query_cursor = self.query_cursor.saturating_sub(1);
+    }
+
+    pub fn cursor_right(&mut self) {
+        if self.query_cursor < self.query.chars().count() {
+            self.query_cursor += 1;
+        }
+    }
+
+    pub fn cursor_home(&mut self) {
+        self.query_cursor = 0;
+    }
+
+    pub fn cursor_end(&mut self) {
+        self.query_cursor = self.query.chars().count();
+    }
+
+    pub fn delete_word_back(&mut self) {
+        let cur = self.query_cursor;
+        if cur > 0 {
+            let new_cur = word_boundary_back(&self.query, cur);
+            let start = char_idx_to_byte(&self.query, new_cur);
+            let end = char_idx_to_byte(&self.query, cur);
+            self.query.replace_range(start..end, "");
+            self.query_cursor = new_cur;
+        }
+    }
+
+    pub fn delete_to_line_start(&mut self) {
+        let end = char_idx_to_byte(&self.query, self.query_cursor);
+        self.query.replace_range(0..end, "");
+        self.query_cursor = 0;
     }
 }
 

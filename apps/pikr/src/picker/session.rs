@@ -29,10 +29,6 @@ use crate::picker::keys::{
     Action,
     key_to_action,
 };
-use crate::picker::query_text::{
-    char_idx_to_byte,
-    word_boundary_back,
-};
 use crate::picker::state::VimMode;
 
 /// Rows a PageUp / PageDown moves the selection by.
@@ -371,35 +367,12 @@ impl Session {
             Action::PageUp => picker.selected = picker.selected.saturating_sub(PAGE_ROWS),
             Action::Top => picker.selected = 0,
             Action::Bottom => picker.selected = total.saturating_sub(1),
-            Action::EnterInsert => {
-                picker.visual_anchor = None;
-                picker.vim_mode = VimMode::Insert;
-            }
-            Action::AppendAfter => {
-                // vim `a`: caret one cell right (clamped), then Insert.
-                let len = picker.query.chars().count();
-                picker.query_cursor = (picker.query_cursor + 1).min(len);
-                picker.visual_anchor = None;
-                picker.vim_mode = VimMode::Insert;
-            }
-            Action::AppendEnd => {
-                picker.query_cursor = picker.query.chars().count();
-                picker.visual_anchor = None;
-                picker.vim_mode = VimMode::Insert;
-            }
-            Action::InsertStart => {
-                picker.query_cursor = 0;
-                picker.visual_anchor = None;
-                picker.vim_mode = VimMode::Insert;
-            }
-            Action::EnterNormal => {
-                picker.visual_anchor = None;
-                picker.vim_mode = VimMode::Normal;
-            }
-            Action::EnterVisual => {
-                picker.visual_anchor = Some(picker.selected);
-                picker.vim_mode = VimMode::Visual;
-            }
+            Action::EnterInsert => picker.enter_insert(),
+            Action::AppendAfter => picker.append_after(),
+            Action::AppendEnd => picker.append_end(),
+            Action::InsertStart => picker.insert_start(),
+            Action::EnterNormal => picker.enter_normal(),
+            Action::EnterVisual => picker.enter_visual(),
             Action::StartSearch => picker.vim_mode = VimMode::Insert,
             Action::StartEx => picker.ex_buf = Some(String::new()),
             Action::Accept => return self.accept(),
@@ -435,60 +408,32 @@ impl Session {
                 // Any user-initiated edit exits history recall — the buffer
                 // is no longer a verbatim past query.
                 self.history_cursor = None;
-                let byte_idx = char_idx_to_byte(&picker.query, picker.query_cursor);
-                picker.query.insert(byte_idx, c);
-                picker.query_cursor += 1;
+                picker.insert_char(c);
             }
             Action::InsertText(text) => {
                 self.history_cursor = None;
-                let byte_idx = char_idx_to_byte(&picker.query, picker.query_cursor);
-                picker.query.insert_str(byte_idx, &text);
-                picker.query_cursor += text.chars().count();
+                picker.insert_text(&text);
             }
             Action::Paste => return Outcome::Paste,
             Action::Backspace => {
                 self.history_cursor = None;
-                let cur = picker.query_cursor;
-                if cur > 0 {
-                    let start = char_idx_to_byte(&picker.query, cur - 1);
-                    let end = char_idx_to_byte(&picker.query, cur);
-                    picker.query.replace_range(start..end, "");
-                    picker.query_cursor = cur - 1;
-                }
+                picker.backspace();
             }
             Action::DeleteForward => {
                 self.history_cursor = None;
-                let cur = picker.query_cursor;
-                if cur < picker.query.chars().count() {
-                    let start = char_idx_to_byte(&picker.query, cur);
-                    let end = char_idx_to_byte(&picker.query, cur + 1);
-                    picker.query.replace_range(start..end, "");
-                }
+                picker.delete_forward();
             }
-            Action::CursorLeft => picker.query_cursor = picker.query_cursor.saturating_sub(1),
-            Action::CursorRight => {
-                if picker.query_cursor < picker.query.chars().count() {
-                    picker.query_cursor += 1;
-                }
-            }
-            Action::CursorHome => picker.query_cursor = 0,
-            Action::CursorEnd => picker.query_cursor = picker.query.chars().count(),
+            Action::CursorLeft => picker.cursor_left(),
+            Action::CursorRight => picker.cursor_right(),
+            Action::CursorHome => picker.cursor_home(),
+            Action::CursorEnd => picker.cursor_end(),
             Action::DeleteWordBack => {
                 self.history_cursor = None;
-                let cur = picker.query_cursor;
-                if cur > 0 {
-                    let new_cur = word_boundary_back(&picker.query, cur);
-                    let start = char_idx_to_byte(&picker.query, new_cur);
-                    let end = char_idx_to_byte(&picker.query, cur);
-                    picker.query.replace_range(start..end, "");
-                    picker.query_cursor = new_cur;
-                }
+                picker.delete_word_back();
             }
             Action::DeleteToLineStart => {
                 self.history_cursor = None;
-                let end = char_idx_to_byte(&picker.query, picker.query_cursor);
-                picker.query.replace_range(0..end, "");
-                picker.query_cursor = 0;
+                picker.delete_to_line_start();
             }
             Action::HistoryPrev => self.history_prev(),
             Action::HistoryNext => self.history_next(),
@@ -536,7 +481,7 @@ impl Session {
         };
         if let Some(text) = self.app.history.get(cli_mode, next_idx).map(str::to_owned) {
             self.history_cursor = Some(next_idx);
-            self.set_query(text);
+            self.app.picker.set_query(text);
         }
     }
 
@@ -548,19 +493,18 @@ impl Session {
             Some(0) => {
                 self.history_cursor = None;
                 let draft = std::mem::take(&mut self.history_draft);
-                self.set_query(draft);
+                self.app.picker.set_query(draft);
             }
             Some(cur) => {
                 let cli_mode = self.app.cli_mode;
                 if let Some(text) = self.app.history.get(cli_mode, cur - 1).map(str::to_owned) {
                     self.history_cursor = Some(cur - 1);
-                    self.set_query(text);
+                    self.app.picker.set_query(text);
                 }
             }
         }
     }
 
-    /// Replaces the query and puts the caret at its end.
     /// A mode's background work landed new data its rows are computed from
     /// (calc's exchange rates): recompute them.
     pub fn sources_changed(&mut self) {
@@ -576,17 +520,11 @@ impl Session {
             return false;
         };
         self.history_cursor = None;
-        self.set_query(answer);
         let picker = &mut self.app.picker;
+        picker.set_query(answer);
         picker.selected = 0;
-        picker.visual_anchor = None;
-        picker.vim_mode = VimMode::Insert;
+        picker.enter_insert();
         true
-    }
-
-    fn set_query(&mut self, text: String) {
-        self.app.picker.query_cursor = text.chars().count();
-        self.app.picker.query = text;
     }
 }
 
