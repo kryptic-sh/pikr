@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     #[cfg(unix)]
-    fn is_executable_unix_bit() {
+    fn unix_executable_bit_marks_file_executable() {
         use std::os::unix::fs::PermissionsExt;
 
         let dir = tempfile::tempdir().expect("tempdir");
@@ -162,7 +162,7 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
-    fn is_executable_windows_pathext() {
+    fn windows_pathext_marks_matching_extension_executable() {
         let pathext = ".COM;.EXE;.BAT;.CMD";
         assert!(
             is_executable_with_pathext(Path::new("some_tool.exe"), pathext),
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     #[cfg(windows)]
-    fn pathext_case_insensitive() {
+    fn pathext_matches_extensions_case_insensitively() {
         let pathext = ".COM;.EXE;.BAT;.CMD";
         assert!(
             is_executable_with_pathext(Path::new("tool.EXE"), pathext),
