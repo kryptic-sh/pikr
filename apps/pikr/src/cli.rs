@@ -283,19 +283,19 @@ mod tests {
     // ── --password / -P ───────────────────────────────────────────────────
 
     #[test]
-    fn password_long_flag() {
+    fn password_long_flag_sets_password() {
         let cli = parse(&["--password"]);
         assert!(cli.password);
     }
 
     #[test]
-    fn password_short_flag() {
+    fn password_short_flag_sets_password() {
         let cli = parse(&["-P"]);
         assert!(cli.password);
     }
 
     #[test]
-    fn password_default_false() {
+    fn password_defaults_to_false() {
         let cli = parse(&[]);
         assert!(!cli.password);
     }
@@ -303,7 +303,7 @@ mod tests {
     // ── --filter ───────────────────────────────────────────────────────────
 
     #[test]
-    fn filter_long() {
+    fn filter_flag_sets_filter() {
         let cli = parse(&["--filter", "hello"]);
         assert_eq!(cli.filter.as_deref(), Some("hello"));
     }
@@ -318,7 +318,7 @@ mod tests {
     }
 
     #[test]
-    fn filter_default_none() {
+    fn filter_defaults_to_none() {
         let cli = parse(&[]);
         assert!(cli.filter.is_none());
     }
@@ -326,19 +326,19 @@ mod tests {
     // ── --message / -e ────────────────────────────────────────────────────
 
     #[test]
-    fn message_long() {
+    fn message_long_flag_sets_message() {
         let cli = parse(&["--message", "hi there"]);
         assert_eq!(cli.message.as_deref(), Some("hi there"));
     }
 
     #[test]
-    fn message_short() {
+    fn message_short_flag_sets_message() {
         let cli = parse(&["-e", "error!"]);
         assert_eq!(cli.message.as_deref(), Some("error!"));
     }
 
     #[test]
-    fn message_default_none() {
+    fn message_defaults_to_none() {
         let cli = parse(&[]);
         assert!(cli.message.is_none());
     }
@@ -346,31 +346,31 @@ mod tests {
     // ── --width / --lines ─────────────────────────────────────────────────
 
     #[test]
-    fn width_long() {
+    fn width_flag_sets_width() {
         let cli = parse(&["--width", "1024"]);
         assert_eq!(cli.width, Some(1024));
     }
 
     #[test]
-    fn width_default_none() {
+    fn width_defaults_to_none() {
         let cli = parse(&[]);
         assert!(cli.width.is_none());
     }
 
     #[test]
-    fn lines_long() {
+    fn lines_long_flag_sets_lines() {
         let cli = parse(&["--lines", "12"]);
         assert_eq!(cli.lines, Some(12));
     }
 
     #[test]
-    fn lines_short() {
+    fn lines_short_flag_sets_lines() {
         let cli = parse(&["-l", "5"]);
         assert_eq!(cli.lines, Some(5));
     }
 
     #[test]
-    fn lines_default_none() {
+    fn lines_defaults_to_none() {
         let cli = parse(&[]);
         assert!(cli.lines.is_none());
     }
@@ -378,7 +378,7 @@ mod tests {
     // ── --kb-custom ───────────────────────────────────────────────────────
 
     #[test]
-    fn kb_custom_repeatable_in_order() {
+    fn kb_custom_repeats_in_argument_order() {
         let cli = parse(&["-d", "--kb-custom", "Shift+Delete", "--kb-custom", "Ctrl+d"]);
         let want: Vec<KbCustom> = ["Shift+Delete", "Ctrl+d"]
             .iter()
@@ -388,13 +388,13 @@ mod tests {
     }
 
     #[test]
-    fn kb_custom_with_confirm_prompt() {
+    fn kb_custom_parses_confirm_prompt() {
         let cli = parse(&["-d", "--kb-custom", "Right=Forget?"]);
         assert_eq!(cli.kb_custom[0].confirm.as_deref(), Some("Forget?"));
     }
 
     #[test]
-    fn loading_text() {
+    fn loading_flag_sets_loading_text() {
         let cli = parse(&["-d", "--loading", "Scanning…"]);
         assert_eq!(cli.loading.as_deref(), Some("Scanning…"));
     }
@@ -409,7 +409,7 @@ mod tests {
     }
 
     #[test]
-    fn kb_custom_default_empty() {
+    fn kb_custom_defaults_to_empty() {
         let cli = parse(&["-d"]);
         assert!(cli.kb_custom.is_empty());
     }
@@ -525,14 +525,14 @@ mod tests {
     // ── Combined flags ────────────────────────────────────────────────────
 
     #[test]
-    fn filter_and_password_together() {
+    fn filter_and_password_parse_together() {
         let cli = parse(&["--filter", "secret", "--password"]);
         assert_eq!(cli.filter.as_deref(), Some("secret"));
         assert!(cli.password);
     }
 
     #[test]
-    fn width_and_lines_together() {
+    fn width_and_lines_parse_together() {
         let cli = parse(&["--width", "800", "--lines", "10"]);
         assert_eq!(cli.width, Some(800));
         assert_eq!(cli.lines, Some(10));
