@@ -265,7 +265,7 @@ mod tests {
     }
 
     #[test]
-    fn insert_mode_char() {
+    fn insert_mode_char_inserts_char() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
         let a = key_to_action(&mut s, &Key::Character("a".into()), none());
@@ -283,7 +283,7 @@ mod tests {
     }
 
     #[test]
-    fn insert_home_end_caret() {
+    fn insert_home_and_end_move_caret() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
         let home = key_to_action(&mut s, &Key::Named(NamedKey::Home), none());
@@ -293,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn insert_ctrl_a_e_caret() {
+    fn insert_ctrl_a_and_e_move_caret() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
         let ca = key_to_action(&mut s, &Key::Character("a".into()), ctrl());
@@ -335,7 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn insert_delete_key_forward() {
+    fn insert_delete_key_deletes_forward() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
         let d = key_to_action(&mut s, &Key::Named(NamedKey::Delete), none());
@@ -351,7 +351,7 @@ mod tests {
     }
 
     #[test]
-    fn normal_j_k() {
+    fn normal_j_and_k_move_selection() {
         let mut s = make_state();
         let down = key_to_action(&mut s, &Key::Character("j".into()), none());
         assert_eq!(down, Some(Action::MoveDown(1)));
@@ -360,7 +360,7 @@ mod tests {
     }
 
     #[test]
-    fn count_prefix_5j() {
+    fn count_prefix_5j_moves_down_five() {
         let mut s = make_state();
         // Press '5' — accumulates count, no action.
         let a1 = key_to_action(&mut s, &Key::Character("5".into()), none());
@@ -373,7 +373,7 @@ mod tests {
     }
 
     #[test]
-    fn normal_arrow_keys() {
+    fn normal_navigation_keys_move_selection() {
         let mut s = make_state();
         let down = key_to_action(&mut s, &Key::Named(NamedKey::ArrowDown), none());
         assert_eq!(down, Some(Action::MoveDown(1)));
@@ -397,7 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn insert_arrow_keys() {
+    fn insert_navigation_keys_move_selection() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
         let down = key_to_action(&mut s, &Key::Named(NamedKey::ArrowDown), none());
