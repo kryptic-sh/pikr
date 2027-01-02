@@ -19,7 +19,7 @@ use crate::picker::query_text::{
 use crate::picker::session::Session;
 use crate::picker::state::VimMode;
 
-pub use super::icon_atlas::Icons;
+pub use super::icon_atlas::IconAtlas;
 pub use super::query_line::QueryFont;
 
 // ─── Layout constants ────────────────────────────────────────────────────────
@@ -134,7 +134,7 @@ impl View {
         &mut self,
         ui: &mut Ui,
         session: &Session,
-        icons: &mut Icons,
+        icons: &mut IconAtlas,
         atlas: &mut ImageAtlas,
     ) -> Option<usize> {
         let app = &session.app;
@@ -198,7 +198,7 @@ impl View {
         &mut self,
         ui: &mut Ui,
         session: &Session,
-        icons: &mut Icons,
+        icons: &mut IconAtlas,
         atlas: &mut ImageAtlas,
     ) -> Option<usize> {
         let app = &session.app;
@@ -342,7 +342,7 @@ fn result_row(
     ui: &mut Ui,
     session: &Session,
     mi: usize,
-    icons: &mut Icons,
+    icons: &mut IconAtlas,
     atlas: &mut ImageAtlas,
 ) -> bool {
     let app = &session.app;
@@ -443,7 +443,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::first_page_icons;
-    use crate::cli::Mode;
+    use crate::cli::ModeKind;
     use crate::modes::Entry;
     use crate::picker::app_state::tests::app_state;
     use crate::picker::session::Session;
@@ -451,7 +451,7 @@ mod tests {
     /// A dmenu session over `labels`, each with an icon named after it,
     /// showing `rows` rows.
     fn session_with_icons(labels: &[&str], rows: usize, password: bool) -> Session {
-        let mut app = app_state(Mode::Dmenu, &[], password);
+        let mut app = app_state(ModeKind::Dmenu, &[], password);
         app.set_entries(
             labels
                 .iter()

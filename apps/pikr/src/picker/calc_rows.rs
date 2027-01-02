@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::cli::Mode as CliMode;
+use crate::cli::ModeKind;
 use crate::modes::Entry;
 use crate::picker::app_state::AppState;
 use crate::picker::matcher::Match;
@@ -13,7 +13,7 @@ impl AppState {
     /// live answer), as it would be printed: what accepting it puts back in
     /// the query.
     pub fn calc_history_answer(&self, mi: usize) -> Option<String> {
-        if self.cli_mode != CliMode::Calc {
+        if self.cli_mode != ModeKind::Calc {
             return None;
         }
         let m = self.matches.get(mi)?;
@@ -53,7 +53,7 @@ impl AppState {
 
         let history: Vec<(String, crate::modes::calc::Answer)> = self
             .history
-            .list(CliMode::Calc)
+            .list(ModeKind::Calc)
             .iter()
             .filter(|expr| {
                 // Dedupe: when the live query exactly matches a stored entry,
@@ -139,7 +139,7 @@ impl AppState {
     pub(super) fn load_calc_sources(&mut self, rates: crate::modes::calc::Rates) {
         self.calc_rates = rates;
         self.calc_results = crate::modes::calc::precompute(
-            self.history.list(CliMode::Calc),
+            self.history.list(ModeKind::Calc),
             self.calc_separators,
             &self.calc_rates,
         );
@@ -149,7 +149,7 @@ impl AppState {
     /// rates) and recomputes them: on switching to calc, and when a rate
     /// refresh lands while calc is open.
     pub fn reload_calc_sources(&mut self) {
-        if self.cli_mode != CliMode::Calc {
+        if self.cli_mode != ModeKind::Calc {
             return;
         }
         self.load_calc_sources(crate::modes::calc::load_rates());

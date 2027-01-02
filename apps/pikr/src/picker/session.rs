@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use crate::cli::Mode as CliMode;
+use crate::cli::ModeKind;
 use crate::modes::{
     Entry,
     Payload,
@@ -310,13 +310,13 @@ impl Session {
             Key::Named(NamedKey::Escape) => {}
             Key::Named(NamedKey::Enter) => {
                 let mode = match buf.trim() {
-                    "calc" => CliMode::Calc,
-                    "clipboard" => CliMode::Clipboard,
-                    "dmenu" => CliMode::Dmenu,
-                    "drun" => CliMode::Drun,
-                    "emoji" => CliMode::Emoji,
-                    "run" => CliMode::Run,
-                    "ssh" => CliMode::Ssh,
+                    "calc" => ModeKind::Calc,
+                    "clipboard" => ModeKind::Clipboard,
+                    "dmenu" => ModeKind::Dmenu,
+                    "drun" => ModeKind::Drun,
+                    "emoji" => ModeKind::Emoji,
+                    "run" => ModeKind::Run,
+                    "ssh" => ModeKind::Ssh,
                     "q" | "q!" => return Outcome::exit(Vec::new(), 0),
                     _ => return Outcome::Continue,
                 };
@@ -453,7 +453,7 @@ impl Session {
         if payloads.is_empty() {
             // In dmenu mode with no matches, Enter returns the typed query —
             // rofi parity (rofi --dmenu returns the unmatched input).
-            if self.app.cli_mode == CliMode::Dmenu {
+            if self.app.cli_mode == ModeKind::Dmenu {
                 self.push_history(query.trim());
                 return Outcome::exit(vec![self.query_payload()], 0);
             }
@@ -503,7 +503,7 @@ mod tests {
         Modifiers::default()
     }
 
-    fn session(cli_mode: CliMode, labels: &[&str]) -> Session {
+    fn session(cli_mode: ModeKind, labels: &[&str]) -> Session {
         Session::new(app_state(cli_mode, labels, false), None)
     }
 
@@ -515,9 +515,9 @@ mod tests {
 
     /// A calc session whose history holds `exprs`, newest first.
     fn calc_session(exprs: &[&str]) -> Session {
-        let mut state = app_state(CliMode::Calc, &[], false);
+        let mut state = app_state(ModeKind::Calc, &[], false);
         for expr in exprs.iter().rev() {
-            state.history.push(CliMode::Calc, expr);
+            state.history.push(ModeKind::Calc, expr);
         }
         let stored: Vec<String> = exprs.iter().map(|e| (*e).to_owned()).collect();
         state.calc_results =
@@ -565,7 +565,7 @@ mod tests {
 
     #[test]
     fn typing_reranks_the_matches() {
-        let mut s = session(CliMode::Dmenu, &["alpha", "beta", "gamma"]);
+        let mut s = session(ModeKind::Dmenu, &["alpha", "beta", "gamma"]);
         assert_eq!(s.app.matches.len(), 3);
         type_text(&mut s, "bet");
         assert_eq!(s.app.picker.query, "bet");
@@ -576,7 +576,7 @@ mod tests {
 
     #[test]
     fn ctrl_v_asks_for_the_clipboard_and_paste_inserts_one_line() {
-        let mut s = session(CliMode::Dmenu, &["alpha"]);
+        let mut s = session(ModeKind::Dmenu, &["alpha"]);
         type_text(&mut s, "ab");
         s.handle_key(&named(NamedKey::ArrowLeft), none());
         let ctrl = Modifiers {
@@ -592,7 +592,7 @@ mod tests {
     #[test]
     fn a_multi_character_commit_inserts_all_of_it() {
         // An IME commits a whole word at once, as one text commit.
-        let mut s = session(CliMode::Dmenu, &["日本語", "english"]);
+        let mut s = session(ModeKind::Dmenu, &["日本語", "english"]);
         type_text(&mut s, "x");
         s.handle_key(&named(NamedKey::ArrowLeft), none());
         assert_eq!(s.handle_key(&ch("日本"), none()), Outcome::Continue);
@@ -602,7 +602,7 @@ mod tests {
 
     #[test]
     fn enter_accepts_the_selected_row_and_records_it() {
-        let mut s = session(CliMode::Dmenu, &["alpha", "beta"]);
+        let mut s = session(ModeKind::Dmenu, &["alpha", "beta"]);
         s.handle_key(&named(NamedKey::ArrowDown), none());
         let out = s.handle_key(&named(NamedKey::Enter), none());
         assert_eq!(out, Outcome::exit(vec![Payload::Stdout("beta".into())], 0));
@@ -611,7 +611,7 @@ mod tests {
 
     #[test]
     fn dmenu_enter_with_no_match_returns_the_query() {
-        let mut s = session(CliMode::Dmenu, &["alpha"]);
+        let mut s = session(ModeKind::Dmenu, &["alpha"]);
         type_text(&mut s, "zzz");
         assert!(s.app.matches.is_empty());
         let out = s.handle_key(&named(NamedKey::Enter), none());
@@ -622,7 +622,7 @@ mod tests {
     #[test]
     fn password_accept_returns_the_input_not_a_row_and_records_nothing() {
         // "al" would match the row; Enter must still return what was typed.
-        let mut s = Session::new(app_state(CliMode::Dmenu, &["alpha"], true), None);
+        let mut s = Session::new(app_state(ModeKind::Dmenu, &["alpha"], true), None);
         type_text(&mut s, "al");
         assert_eq!(
             s.handle_key(&named(NamedKey::Enter), none()),
@@ -633,7 +633,7 @@ mod tests {
 
     #[test]
     fn zero_lines_accept_returns_the_input_in_any_mode_and_keeps_history() {
-        for mode in [CliMode::Dmenu, CliMode::Drun, CliMode::Calc] {
+        for mode in [ModeKind::Dmenu, ModeKind::Drun, ModeKind::Calc] {
             let mut state = app_state(mode, &["alpha"], false);
             state.rows = 0;
             let mut s = Session::new(state, None);
@@ -651,7 +651,7 @@ mod tests {
 
     #[test]
     fn password_accept_keeps_surrounding_spaces() {
-        let mut s = Session::new(app_state(CliMode::Dmenu, &[], true), None);
+        let mut s = Session::new(app_state(ModeKind::Dmenu, &[], true), None);
         type_text(&mut s, " pw ");
         assert_eq!(
             s.handle_key(&named(NamedKey::Enter), none()),
@@ -661,7 +661,7 @@ mod tests {
 
     #[test]
     fn password_accept_in_any_mode_returns_the_input() {
-        let mut s = Session::new(app_state(CliMode::Calc, &[], true), None);
+        let mut s = Session::new(app_state(ModeKind::Calc, &[], true), None);
         type_text(&mut s, "6*7");
         assert_eq!(
             s.handle_key(&named(NamedKey::Enter), none()),
@@ -671,8 +671,8 @@ mod tests {
 
     #[test]
     fn password_ignores_the_ex_prompt_and_history_recall() {
-        let mut state = app_state(CliMode::Dmenu, &[], true);
-        state.history.push(CliMode::Dmenu, "earlier");
+        let mut state = app_state(ModeKind::Dmenu, &[], true);
+        state.history.push(ModeKind::Dmenu, "earlier");
         let mut s = Session::new(state, None);
         let ctrl = Modifiers {
             ctrl: true,
@@ -687,7 +687,7 @@ mod tests {
 
     #[test]
     fn escape_twice_cancels_with_exit_code_one() {
-        let mut s = session(CliMode::Dmenu, &["alpha"]);
+        let mut s = session(ModeKind::Dmenu, &["alpha"]);
         assert_eq!(
             s.handle_key(&named(NamedKey::Escape), none()),
             Outcome::Continue
@@ -701,7 +701,7 @@ mod tests {
 
     #[test]
     fn gg_jumps_to_the_top() {
-        let mut s = session(CliMode::Dmenu, &["a", "b", "c"]);
+        let mut s = session(ModeKind::Dmenu, &["a", "b", "c"]);
         s.handle_key(&named(NamedKey::Escape), none());
         s.handle_key(&ch("G"), none());
         assert_eq!(s.app.picker.selected, 2);
@@ -713,7 +713,7 @@ mod tests {
 
     #[test]
     fn ex_prompt_edits_and_quits() {
-        let mut s = session(CliMode::Dmenu, &["a"]);
+        let mut s = session(ModeKind::Dmenu, &["a"]);
         s.handle_key(&named(NamedKey::Escape), none());
         s.handle_key(&ch(":"), none());
         assert_eq!(s.app.picker.ex_buf.as_deref(), Some(""));
@@ -728,7 +728,7 @@ mod tests {
 
     #[test]
     fn ex_backspace_on_empty_prompt_closes_it() {
-        let mut s = session(CliMode::Dmenu, &["a"]);
+        let mut s = session(ModeKind::Dmenu, &["a"]);
         s.handle_key(&named(NamedKey::Escape), none());
         s.handle_key(&ch(":"), none());
         s.handle_key(&named(NamedKey::Backspace), none());
@@ -737,7 +737,7 @@ mod tests {
 
     #[test]
     fn confirm_card_swallows_keys_until_enter() {
-        let mut app = app_state(CliMode::Dmenu, &["alpha", "beta"], false);
+        let mut app = app_state(ModeKind::Dmenu, &["alpha", "beta"], false);
         app.kb_custom = vec!["F2=Sure?".parse().unwrap()];
         let mut s = Session::new(app, None);
         s.handle_key(&named(NamedKey::F2), none());
@@ -756,7 +756,7 @@ mod tests {
     #[test]
     fn loading_rows_block_accept() {
         let mut s = Session::new(
-            app_state(CliMode::Dmenu, &[], false),
+            app_state(ModeKind::Dmenu, &[], false),
             Some("loading".into()),
         );
         type_text(&mut s, "x");
@@ -772,14 +772,14 @@ mod tests {
     #[test]
     fn leaving_a_loading_list_drops_its_rows() {
         let mut s = Session::new(
-            app_state(CliMode::Dmenu, &[], false),
+            app_state(ModeKind::Dmenu, &[], false),
             Some("loading".into()),
         );
         s.handle_key(&named(NamedKey::Escape), none());
         s.handle_key(&ch(":"), none());
         type_text(&mut s, "emoji");
         s.handle_key(&named(NamedKey::Enter), none());
-        assert_eq!(s.app.cli_mode, CliMode::Emoji);
+        assert_eq!(s.app.cli_mode, ModeKind::Emoji);
         assert_eq!(
             s.loading, None,
             "the loading text belonged to the stdin list"
@@ -796,9 +796,9 @@ mod tests {
 
     #[test]
     fn history_recall_walks_back_and_restores_the_draft() {
-        let mut app = app_state(CliMode::Dmenu, &[], false);
-        app.history.push(CliMode::Dmenu, "older");
-        app.history.push(CliMode::Dmenu, "newer");
+        let mut app = app_state(ModeKind::Dmenu, &[], false);
+        app.history.push(ModeKind::Dmenu, "older");
+        app.history.push(ModeKind::Dmenu, "newer");
         let mut s = Session::new(app, None);
         type_text(&mut s, "dr");
         let ctrl = Modifiers {
@@ -817,7 +817,7 @@ mod tests {
 
     #[test]
     fn click_accepts_the_row_but_first_dismisses_a_card() {
-        let mut app = app_state(CliMode::Dmenu, &["alpha", "beta"], false);
+        let mut app = app_state(ModeKind::Dmenu, &["alpha", "beta"], false);
         app.kb_custom = vec!["F2=Sure?".parse().unwrap()];
         let mut s = Session::new(app, None);
         s.handle_key(&named(NamedKey::F2), none());
@@ -832,7 +832,7 @@ mod tests {
     #[test]
     fn loading_entries_survive_mode_switch_round_trip() {
         let mut s = Session::new(
-            app_state(CliMode::Dmenu, &[], false),
+            app_state(ModeKind::Dmenu, &[], false),
             Some("loading".into()),
         );
         s.entries_arrived(&[Entry::stdout("alpha"), Entry::stdout("beta")]);
@@ -845,7 +845,7 @@ mod tests {
             s.handle_key(&named(NamedKey::Enter), none()),
             Outcome::Continue
         );
-        assert_eq!(s.app.cli_mode, CliMode::Emoji);
+        assert_eq!(s.app.cli_mode, ModeKind::Emoji);
         assert!(matches!(s.take_redraws(), Some(None)));
 
         // Still in Normal mode after the switch.
@@ -855,7 +855,7 @@ mod tests {
             s.handle_key(&named(NamedKey::Enter), none()),
             Outcome::Continue
         );
-        assert_eq!(s.app.cli_mode, CliMode::Dmenu);
+        assert_eq!(s.app.cli_mode, ModeKind::Dmenu);
         assert!(matches!(s.take_redraws(), Some(None)));
         let labels: Vec<&str> = s.app.entries.iter().map(|e| e.label.as_str()).collect();
         assert_eq!(labels, ["alpha", "beta"]);

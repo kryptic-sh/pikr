@@ -48,7 +48,7 @@ use crate::ui::gpu::{
 };
 use crate::ui::gpu_choice;
 use crate::ui::view::{
-    Icons,
+    IconAtlas,
     PANEL_RADIUS,
     Preedit,
     QueryFont,
@@ -125,7 +125,7 @@ pub fn run(spec: WindowSpec, mut content: Content, startup_started: Instant) -> 
     });
     let icons = icons
         .join()
-        .unwrap_or_else(|_| Icons::new(&icon_theme::chosen(spec.icon_theme.as_deref())));
+        .unwrap_or_else(|_| IconAtlas::new(&icon_theme::chosen(spec.icon_theme.as_deref())));
     let outcome = Window::new(
         shell.as_mut(),
         window,
@@ -256,14 +256,14 @@ fn start_font_thread(family: &str) -> (mpsc::Receiver<Fonts>, std::thread::JoinH
 fn start_icon_thread(
     configured: Option<&str>,
     content: &Content,
-) -> std::thread::JoinHandle<Icons> {
+) -> std::thread::JoinHandle<IconAtlas> {
     let configured = configured.map(str::to_owned);
     let first = match content {
         Content::Picker { session, .. } => first_page_icons(session),
         Content::Message(_) => Vec::new(),
     };
     std::thread::spawn(move || {
-        let mut icons = Icons::new(&icon_theme::chosen(configured.as_deref()));
+        let mut icons = IconAtlas::new(&icon_theme::chosen(configured.as_deref()));
         icons.warm(first.iter().map(Option::as_deref));
         icons
     })
@@ -294,7 +294,7 @@ struct Window<'a> {
     atlas: FontAtlas,
     list: DrawList,
     view: View,
-    icons: Icons,
+    icons: IconAtlas,
     /// Window size in device pixels, and device pixels per logical pixel.
     extent: (u32, u32),
     scale: f32,
@@ -332,7 +332,7 @@ impl<'a> Window<'a> {
         window: WindowId,
         spec: &WindowSpec,
         fonts: Fonts,
-        icons: Icons,
+        icons: IconAtlas,
         gpu: &'a mut Gpu,
         startup_started: Instant,
     ) -> Result<Self> {
@@ -666,7 +666,7 @@ mod tests {
 
     #[test]
     fn the_input_method_composes_only_while_the_query_takes_text() {
-        use crate::cli::Mode as CliMode;
+        use crate::cli::ModeKind;
         use crate::picker::app_state::tests::app_state;
         use crate::picker::input::{
             Key,
@@ -676,7 +676,7 @@ mod tests {
 
         let picker = |password| Content::Picker {
             session: Box::new(Session::new(
-                app_state(CliMode::Dmenu, &["alpha"], password),
+                app_state(ModeKind::Dmenu, &["alpha"], password),
                 None,
             )),
             pending: None,

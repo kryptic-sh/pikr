@@ -1,7 +1,7 @@
 //! Toolkit-independent key-handling rules: `--kb-custom` matching,
 //! Visual-mode ranges, and selection motion.
 
-use crate::cli::Mode as CliMode;
+use crate::cli::ModeKind;
 use crate::picker::input::{
     Key,
     Modifiers,
@@ -43,13 +43,13 @@ fn caret_would_move(
 /// fires. `caret` is the query cursor and the query length, in chars.
 pub(super) fn kb_custom_action(
     bindings: &[crate::picker::keyspec::KbCustom],
-    cli_mode: CliMode,
+    cli_mode: ModeKind,
     vim_mode: VimMode,
     key: &Key,
     mods: Modifiers,
     caret: (usize, usize),
 ) -> Option<Action> {
-    if cli_mode != CliMode::Dmenu {
+    if cli_mode != ModeKind::Dmenu {
         return None;
     }
     let i = bindings.iter().position(|b| {
@@ -160,7 +160,7 @@ mod tests {
         let b = bindings(&["F2", "Shift+Delete=Sure?"]);
         let none = Modifiers::default();
         let act = |key: &Key, mods| {
-            kb_custom_action(&b, CliMode::Dmenu, VimMode::Insert, key, mods, (0, 0))
+            kb_custom_action(&b, ModeKind::Dmenu, VimMode::Insert, key, mods, (0, 0))
         };
         assert_eq!(
             act(&named(NamedKey::F2), none),
@@ -184,7 +184,7 @@ mod tests {
         let b = bindings(&["F2"]);
         let f2 = named(NamedKey::F2);
         let none = Modifiers::default();
-        for mode in [CliMode::Drun, CliMode::Calc, CliMode::Emoji] {
+        for mode in [ModeKind::Drun, ModeKind::Calc, ModeKind::Emoji] {
             assert_eq!(
                 kb_custom_action(&b, mode, VimMode::Insert, &f2, none, (0, 0)),
                 None,
@@ -200,12 +200,12 @@ mod tests {
         let none = Modifiers::default();
         // Mid-query in Insert, Home moves the caret: the binding yields.
         assert_eq!(
-            kb_custom_action(&b, CliMode::Dmenu, VimMode::Insert, &home, none, (1, 3)),
+            kb_custom_action(&b, ModeKind::Dmenu, VimMode::Insert, &home, none, (1, 3)),
             None
         );
         // In Normal, Home jumps the list, so the binding fires mid-query.
         assert_eq!(
-            kb_custom_action(&b, CliMode::Dmenu, VimMode::Normal, &home, none, (1, 3)),
+            kb_custom_action(&b, ModeKind::Dmenu, VimMode::Normal, &home, none, (1, 3)),
             Some(Action::AcceptKbCustom(0))
         );
     }
@@ -217,7 +217,7 @@ mod tests {
         assert_eq!(
             kb_custom_action(
                 &b,
-                CliMode::Dmenu,
+                ModeKind::Dmenu,
                 VimMode::Insert,
                 &right,
                 Modifiers {

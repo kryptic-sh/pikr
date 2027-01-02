@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::cli::Mode as CliMode;
+use crate::cli::ModeKind;
 use crate::modes::Entry;
 use crate::picker::matcher::{
     Match,
@@ -34,7 +34,7 @@ pub struct AppState {
     pub match_keys: Vec<crate::picker::matcher::MatchKey>,
     pub matches: Vec<Match>,
     pub g_pending: bool,
-    pub cli_mode: CliMode,
+    pub cli_mode: ModeKind,
     pub prompt: String,
     pub max_results: usize,
     pub matcher: Matcher,
@@ -104,13 +104,13 @@ impl AppState {
     /// Build the picker's state for `cli_mode` and its initial `entries`,
     /// deriving match/usage keys, `:dmenu` fallback entries, and calc
     /// history results.
-    pub fn new(cli_mode: CliMode, entries: Vec<Arc<Entry>>, opts: AppStateOptions) -> Self {
-        let dmenu_entries = if cli_mode == CliMode::Dmenu {
+    pub fn new(cli_mode: ModeKind, entries: Vec<Arc<Entry>>, opts: AppStateOptions) -> Self {
+        let dmenu_entries = if cli_mode == ModeKind::Dmenu {
             entries.clone()
         } else {
             Vec::new()
         };
-        let calc_history = opts.history.list(CliMode::Calc);
+        let calc_history = opts.history.list(ModeKind::Calc);
         let calc_results = if calc_history.is_empty() {
             HashMap::new()
         } else {
@@ -166,7 +166,7 @@ impl AppState {
             self.matches.clear();
             return;
         }
-        if matches!(self.cli_mode, CliMode::Calc) {
+        if matches!(self.cli_mode, ModeKind::Calc) {
             self.rerank_calc(&query);
             return;
         }
@@ -190,20 +190,20 @@ impl AppState {
         self.picker.clamp_selected(self.matches.len());
     }
 
-    pub fn switch_mode(&mut self, mode: CliMode) -> Option<std::sync::mpsc::Receiver<()>> {
+    pub fn switch_mode(&mut self, mode: ModeKind) -> Option<std::sync::mpsc::Receiver<()>> {
         self.switch_mode_with(mode, crate::modes::build, crate::modes::calc::load_rates)
     }
 
     pub(crate) fn switch_mode_with(
         &mut self,
-        mode: CliMode,
-        build: impl FnOnce(CliMode) -> Box<dyn crate::modes::Mode>,
+        mode: ModeKind,
+        build: impl FnOnce(ModeKind) -> Box<dyn crate::modes::Mode>,
         load_rates: impl FnOnce() -> crate::modes::calc::Rates,
     ) -> Option<std::sync::mpsc::Receiver<()>> {
         self.cli_mode = mode;
         // Stdin can only be read once: `:dmenu` restores the captured list
         // instead of re-reading exhausted stdin or waiting on `--loading`.
-        let (entries, redraws) = if mode == CliMode::Dmenu {
+        let (entries, redraws) = if mode == ModeKind::Dmenu {
             (self.dmenu_entries.clone(), None)
         } else {
             let mut built = build(mode);
@@ -215,7 +215,7 @@ impl AppState {
                 .collect();
             (entries, built.redraws())
         };
-        if mode == CliMode::Calc {
+        if mode == ModeKind::Calc {
             self.load_calc_sources(load_rates());
         }
         self.calc_live_row = false;
@@ -248,7 +248,7 @@ pub(crate) mod tests {
 
     /// An `AppState` with in-memory usage/history and no disk state, for
     /// driving `rerank` without a window.
-    pub(crate) fn app_state(cli_mode: CliMode, labels: &[&str], password: bool) -> AppState {
+    pub(crate) fn app_state(cli_mode: ModeKind, labels: &[&str], password: bool) -> AppState {
         let entries: Vec<Arc<Entry>> = labels.iter().map(|l| Arc::new(Entry::stdout(*l))).collect();
         AppState::new(
             cli_mode,
@@ -271,13 +271,13 @@ pub(crate) mod tests {
     #[test]
     fn password_ranks_no_rows() {
         let labels = ["hunter2", "hunt", "other"];
-        let plain = ranked_with_query(app_state(CliMode::Dmenu, &labels, false), "hun");
+        let plain = ranked_with_query(app_state(ModeKind::Dmenu, &labels, false), "hun");
         assert!(!plain.matches.is_empty());
-        let masked = ranked_with_query(app_state(CliMode::Dmenu, &labels, true), "hun");
+        let masked = ranked_with_query(app_state(ModeKind::Dmenu, &labels, true), "hun");
         assert!(masked.matches.is_empty());
 
         // Calc builds its own rows from the query; -P must stop that too.
-        let calc = ranked_with_query(app_state(CliMode::Calc, &[], true), "6*7");
+        let calc = ranked_with_query(app_state(ModeKind::Calc, &[], true), "6*7");
         assert!(calc.matches.is_empty());
     }
 
@@ -322,22 +322,22 @@ pub(crate) mod tests {
             }
         }
 
-        let mut state = app_state(CliMode::Dmenu, &["alpha"], false);
+        let mut state = app_state(ModeKind::Dmenu, &["alpha"], false);
         let seps = crate::modes::calc::Separators {
             decimal: ',',
             group: '.',
         };
         state.calc_separators = seps;
-        state.history.push(CliMode::Calc, "1,5 + 2,5");
-        state.history.push(CliMode::Calc, "100 USD to EUR");
+        state.history.push(ModeKind::Calc, "1,5 + 2,5");
+        state.history.push(ModeKind::Calc, "100 USD to EUR");
 
         let (tx, rx) = std::sync::mpsc::channel();
         let mut rx_cell = Some(rx);
         let got_rx = state
             .switch_mode_with(
-                CliMode::Calc,
+                ModeKind::Calc,
                 move |mode| {
-                    assert_eq!(mode, CliMode::Calc);
+                    assert_eq!(mode, ModeKind::Calc);
                     Box::new(StubCalc {
                         redraws: rx_cell.take(),
                     })
@@ -348,7 +348,7 @@ pub(crate) mod tests {
         tx.send(()).unwrap();
         assert_eq!(got_rx.try_recv(), Ok(()));
 
-        assert_eq!(state.cli_mode, CliMode::Calc);
+        assert_eq!(state.cli_mode, ModeKind::Calc);
         assert_eq!(state.calc_separators, seps);
         assert_eq!(
             state
@@ -385,24 +385,24 @@ pub(crate) mod tests {
 
     #[test]
     fn switching_back_to_dmenu_keeps_entries_without_reading_stdin() {
-        let mut state = app_state(CliMode::Dmenu, &["alpha", "beta"], false);
-        assert!(state.switch_mode(CliMode::Emoji).is_none());
-        assert_eq!(state.cli_mode, CliMode::Emoji);
-        assert!(state.switch_mode(CliMode::Dmenu).is_none());
+        let mut state = app_state(ModeKind::Dmenu, &["alpha", "beta"], false);
+        assert!(state.switch_mode(ModeKind::Emoji).is_none());
+        assert_eq!(state.cli_mode, ModeKind::Emoji);
+        assert!(state.switch_mode(ModeKind::Dmenu).is_none());
         let labels: Vec<&str> = state.entries.iter().map(|e| e.label.as_str()).collect();
         assert_eq!(labels, ["alpha", "beta"]);
 
-        assert!(state.switch_mode(CliMode::Dmenu).is_none());
+        assert!(state.switch_mode(ModeKind::Dmenu).is_none());
         let labels: Vec<&str> = state.entries.iter().map(|e| e.label.as_str()).collect();
         assert_eq!(labels, ["alpha", "beta"]);
     }
 
     #[test]
     fn switching_to_dmenu_from_another_mode_yields_empty_list() {
-        let mut state = app_state(CliMode::Emoji, &["😀"], false);
+        let mut state = app_state(ModeKind::Emoji, &["😀"], false);
         assert!(state.dmenu_entries.is_empty());
-        assert!(state.switch_mode(CliMode::Dmenu).is_none());
-        assert_eq!(state.cli_mode, CliMode::Dmenu);
+        assert!(state.switch_mode(ModeKind::Dmenu).is_none());
+        assert_eq!(state.cli_mode, ModeKind::Dmenu);
         assert!(state.entries.is_empty());
         assert!(state.matches.is_empty());
     }

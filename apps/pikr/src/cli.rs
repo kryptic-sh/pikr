@@ -37,7 +37,7 @@ pub struct Cli {
     /// Mode to launch in. With --dmenu this is ignored.
     /// Available: drun, run, dmenu, ssh, emoji, clipboard, calc.
     #[arg(short = 's', long = "show", value_enum, default_value = "drun")]
-    pub show: Mode,
+    pub show: ModeKind,
 
     /// dmenu mode: read entries from stdin, print selection to stdout.
     #[arg(short = 'd', long = "dmenu")]
@@ -141,8 +141,12 @@ impl Cli {
     }
 
     /// The mode pikr opens in: `--dmenu` wins over `--show`.
-    pub fn chosen_mode(&self) -> Mode {
-        if self.dmenu { Mode::Dmenu } else { self.show }
+    pub fn chosen_mode(&self) -> ModeKind {
+        if self.dmenu {
+            ModeKind::Dmenu
+        } else {
+            self.show
+        }
     }
 
     /// Cross-argument checks the derive can't express. `requires = "dmenu"`
@@ -152,7 +156,7 @@ impl Cli {
     pub fn validate(self) -> Result<Self, clap::Error> {
         let fail = |kind: ErrorKind, msg: String| Err(Cli::command().error(kind, msg));
 
-        if self.chosen_mode() != Mode::Dmenu {
+        if self.chosen_mode() != ModeKind::Dmenu {
             if !self.kb_custom.is_empty() {
                 return fail(
                     ErrorKind::MissingRequiredArgument,
@@ -220,7 +224,7 @@ impl Cli {
 }
 
 #[derive(ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
+pub enum ModeKind {
     Drun,
     Run,
     Dmenu,
@@ -230,10 +234,10 @@ pub enum Mode {
     Calc,
 }
 
-impl Mode {
+impl ModeKind {
     /// Lowercase the Debug repr — the key under which frecency/history store
     /// this mode, matching the status bar's mode-name label and staying
-    /// stable across `Mode` reorderings.
+    /// stable across `ModeKind` reorderings.
     pub(crate) fn key(self) -> String {
         format!("{self:?}").to_lowercase()
     }
@@ -447,7 +451,7 @@ mod tests {
     #[test]
     fn dmenu_flags_accept_show_dmenu() {
         let cli = parse(&["--show", "dmenu", "--kb-custom", "F2", "--loading", "…"]);
-        assert_eq!(cli.chosen_mode(), Mode::Dmenu);
+        assert_eq!(cli.chosen_mode(), ModeKind::Dmenu);
         assert_eq!(cli.kb_custom.len(), 1);
         assert_eq!(cli.loading.as_deref(), Some("…"));
     }

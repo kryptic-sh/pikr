@@ -24,7 +24,7 @@ use serde::{
     Serialize,
 };
 
-use crate::cli::Mode as CliMode;
+use crate::cli::ModeKind;
 use crate::modes::{
     Entry,
     Payload,
@@ -81,7 +81,7 @@ impl Usage {
     /// wrote (see [`Usage::record`]), so the next save removes it.
     fn load_from(path: &Path) -> Self {
         let mut usage: Self = crate::picker::read_state_toml(path);
-        usage.modes.remove(&CliMode::Clipboard.key());
+        usage.modes.remove(&ModeKind::Clipboard.key());
         usage
     }
 
@@ -157,8 +157,8 @@ impl Usage {
     /// Clipboard mode is not recorded: its rows are passing clipboard
     /// contents, so a key would be the copied text itself (a password,
     /// written to disk) or a `cliphist` id that never comes back.
-    pub fn record(&mut self, cli_mode: CliMode, payload: &Payload) {
-        if cli_mode == CliMode::Clipboard {
+    pub fn record(&mut self, cli_mode: ModeKind, payload: &Payload) {
+        if cli_mode == ModeKind::Clipboard {
             return;
         }
         let now = unix_seconds(SystemTime::now());
@@ -266,7 +266,7 @@ mod tests {
         let usage = Usage::default();
         let payload = Payload::Stdout("never-seen".into());
         assert_eq!(
-            usage.bonus(&CliMode::Drun.key(), &payload, SystemTime::now()),
+            usage.bonus(&ModeKind::Drun.key(), &payload, SystemTime::now()),
             0
         );
     }
@@ -278,8 +278,8 @@ mod tests {
             program: "firefox".into(),
             args: vec!["%U".into()],
         };
-        usage.record(CliMode::Drun, &payload);
-        let bonus = usage.bonus(&CliMode::Drun.key(), &payload, SystemTime::now());
+        usage.record(ModeKind::Drun, &payload);
+        let bonus = usage.bonus(&ModeKind::Drun.key(), &payload, SystemTime::now());
         assert!(bonus > 0, "freshly-accepted entry must get a bonus");
     }
 
@@ -292,11 +292,11 @@ mod tests {
             program: "firefox".into(),
             args: vec!["%U".into()],
         };
-        usage.record(CliMode::Drun, &payload);
+        usage.record(ModeKind::Drun, &payload);
         let now = SystemTime::now();
         let key = payload_key(&payload);
-        let via_payload = usage.bonus(&CliMode::Drun.key(), &payload, now);
-        let via_key = usage.bonus_for_key(&CliMode::Drun.key(), &key, now);
+        let via_payload = usage.bonus(&ModeKind::Drun.key(), &payload, now);
+        let via_key = usage.bonus_for_key(&ModeKind::Drun.key(), &key, now);
         assert_eq!(via_payload, via_key);
         assert!(via_key > 0, "recorded payload must get a bonus");
     }
@@ -305,12 +305,12 @@ mod tests {
     fn repeated_accepts_increase_bonus() {
         let mut usage = Usage::default();
         let payload = Payload::Stdout("foo".into());
-        usage.record(CliMode::Run, &payload);
-        let one = usage.bonus(&CliMode::Run.key(), &payload, SystemTime::now());
+        usage.record(ModeKind::Run, &payload);
+        let one = usage.bonus(&ModeKind::Run.key(), &payload, SystemTime::now());
         for _ in 0..4 {
-            usage.record(CliMode::Run, &payload);
+            usage.record(ModeKind::Run, &payload);
         }
-        let five = usage.bonus(&CliMode::Run.key(), &payload, SystemTime::now());
+        let five = usage.bonus(&ModeKind::Run.key(), &payload, SystemTime::now());
         assert!(
             five > one,
             "5 accepts should outweigh 1 (got {one} vs {five})"
@@ -344,10 +344,10 @@ mod tests {
         // Recording in drun must not bias ssh.
         let mut usage = Usage::default();
         let payload = Payload::Stdout("foo".into());
-        usage.record(CliMode::Drun, &payload);
-        assert!(usage.bonus(&CliMode::Drun.key(), &payload, SystemTime::now()) > 0);
+        usage.record(ModeKind::Drun, &payload);
+        assert!(usage.bonus(&ModeKind::Drun.key(), &payload, SystemTime::now()) > 0);
         assert_eq!(
-            usage.bonus(&CliMode::Ssh.key(), &payload, SystemTime::now()),
+            usage.bonus(&ModeKind::Ssh.key(), &payload, SystemTime::now()),
             0
         );
     }
@@ -493,10 +493,10 @@ mod tests {
         let mut second = Usage::load_from(&path);
         let firefox = Payload::Stdout("firefox".into());
         let audacity = Payload::Stdout("audacity".into());
-        second.record(CliMode::Dmenu, &firefox);
-        second.record(CliMode::Dmenu, &audacity);
+        second.record(ModeKind::Dmenu, &firefox);
+        second.record(ModeKind::Dmenu, &audacity);
         second.save_to(&path);
-        first.record(CliMode::Dmenu, &firefox);
+        first.record(ModeKind::Dmenu, &firefox);
         first.save_to(&path);
         let saved = Usage::load_from(&path);
         let dmenu = &saved.modes["dmenu"];
@@ -517,7 +517,7 @@ mod tests {
                 s.spawn(move || {
                     for _ in 0..ROUNDS {
                         let mut usage = Usage::load_from(path);
-                        usage.record(CliMode::Dmenu, shared);
+                        usage.record(ModeKind::Dmenu, shared);
                         usage.save_to(path);
                     }
                 });
@@ -530,7 +530,10 @@ mod tests {
     #[test]
     fn clipboard_accepts_are_not_recorded() {
         let mut usage = Usage::default();
-        usage.record(CliMode::Clipboard, &Payload::SetClipboard("hunter2".into()));
+        usage.record(
+            ModeKind::Clipboard,
+            &Payload::SetClipboard("hunter2".into()),
+        );
         assert!(usage.modes.is_empty());
         let text = toml::to_string(&usage).unwrap();
         assert!(!text.contains("hunter2"));
@@ -551,10 +554,10 @@ mod tests {
     fn serialize_roundtrip() {
         let mut usage = Usage::default();
         let payload = Payload::Stdout("hello".into());
-        usage.record(CliMode::Emoji, &payload);
+        usage.record(ModeKind::Emoji, &payload);
         let text = toml::to_string(&usage).unwrap();
         let back: Usage = toml::from_str(&text).unwrap();
-        assert!(back.bonus(&CliMode::Emoji.key(), &payload, SystemTime::now()) > 0);
+        assert!(back.bonus(&ModeKind::Emoji.key(), &payload, SystemTime::now()) > 0);
     }
 
     #[test]

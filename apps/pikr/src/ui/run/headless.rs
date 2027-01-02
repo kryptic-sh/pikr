@@ -6,7 +6,7 @@
 //! `tests/e2e`.
 
 use super::*;
-use crate::cli::Mode as CliMode;
+use crate::cli::ModeKind;
 use crate::modes::Payload;
 use crate::picker::app_state::AppState;
 use crate::picker::app_state::tests::app_state;
@@ -159,7 +159,7 @@ fn with_window<T>(
         fallbacks: Vec::new(),
     };
     // No desktop's icon theme either: a test must not depend on the machine.
-    let icons = Icons::new(&[]);
+    let icons = IconAtlas::new(&[]);
     let outcome = Window::new(
         &mut shell,
         window,
@@ -187,7 +187,7 @@ fn picker(mut state: AppState, filter: &str) -> Content {
 
 /// `apple`, `banana`, `cherry` in dmenu, as the sway suite feeds stdin.
 fn fruit() -> AppState {
-    app_state(CliMode::Dmenu, &["apple", "banana", "cherry"], false)
+    app_state(ModeKind::Dmenu, &["apple", "banana", "cherry"], false)
 }
 
 fn with_bindings(mut state: AppState, bindings: &[&str]) -> AppState {
@@ -378,13 +378,13 @@ fn the_close_request_alone_ends_a_run_with_exit_1() {
 #[test]
 fn two_escapes_from_insert_exit_1_in_every_mode() {
     let modes = [
-        CliMode::Calc,
-        CliMode::Clipboard,
-        CliMode::Dmenu,
-        CliMode::Drun,
-        CliMode::Emoji,
-        CliMode::Run,
-        CliMode::Ssh,
+        ModeKind::Calc,
+        ModeKind::Clipboard,
+        ModeKind::Dmenu,
+        ModeKind::Drun,
+        ModeKind::Emoji,
+        ModeKind::Run,
+        ModeKind::Ssh,
     ];
     for mode in modes {
         let state = app_state(mode, &["alpha"], false);
@@ -730,7 +730,7 @@ fn shift_return_prints_the_typed_query() {
 
 #[test]
 fn case_sensitive_matching_does_not_take_another_case() {
-    let mut state = app_state(CliMode::Dmenu, &["apple", "Banana", "cherry"], false);
+    let mut state = app_state(ModeKind::Dmenu, &["apple", "Banana", "cherry"], false);
     state.matcher = crate::picker::matcher::Matcher::with_case_sensitive(true);
     let got = run(picker(state, "ban"), &[key(RETURN)]);
     assert_eq!(got, (stdout("ban"), 0));
@@ -738,14 +738,14 @@ fn case_sensitive_matching_does_not_take_another_case() {
 
 #[test]
 fn password_prompt_prints_what_was_typed() {
-    let state = app_state(CliMode::Dmenu, &["a", "b"], true);
+    let state = app_state(ModeKind::Dmenu, &["a", "b"], true);
     let got = run(picker(state, ""), &[Input::Text("S3cr3t"), key(RETURN)]);
     assert_eq!(got, (stdout("S3cr3t"), 0));
 }
 
 #[test]
 fn zero_lines_prints_what_was_typed() {
-    let mut state = app_state(CliMode::Dmenu, &["alpha"], false);
+    let mut state = app_state(ModeKind::Dmenu, &["alpha"], false);
     state.rows = 0;
     let got = run(picker(state, ""), &[Input::Text("al"), key(RETURN)]);
     assert_eq!(got, (stdout("al"), 0));

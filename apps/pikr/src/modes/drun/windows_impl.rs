@@ -87,11 +87,11 @@ struct CachedApps {
 
 /// How [`enumerate`] fills in each app's icon.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Icons {
+enum IconPass {
     /// Extract any icon not cached yet, as the list is walked.
     Extract,
     /// Point at the file the icon is cached in, whether or not it is there
-    /// yet; a later [`Icons::Extract`] walk writes it.
+    /// yet; a later [`IconPass::Extract`] walk writes it.
     Deferred,
 }
 
@@ -100,7 +100,7 @@ enum Icons {
 pub fn collect() -> Result<(Vec<Entry>, Option<Receiver<()>>)> {
     let _span = tracing::debug_span!("drun_collect_windows").entered();
     let Some(cache) = cache_path() else {
-        return Ok((to_entries(enumerate(Icons::Extract, &|| {})?), None));
+        return Ok((to_entries(enumerate(IconPass::Extract, &|| {})?), None));
     };
     let collected = collect_cached(cache, enumerate)?;
     // Never waited for: pikr exits as soon as the user picks, and a refresh
@@ -124,7 +124,7 @@ struct Collected {
 /// rewrites `cache` when the list differs from the one shown.
 fn collect_cached(
     cache: PathBuf,
-    enumerate: impl Fn(Icons, &dyn Fn()) -> Result<Vec<App>> + Send + 'static,
+    enumerate: impl Fn(IconPass, &dyn Fn()) -> Result<Vec<App>> + Send + 'static,
 ) -> Result<Collected> {
     if let Some(apps) = load_cache(&cache) {
         let previous = apps.clone();
@@ -136,7 +136,7 @@ fn collect_cached(
             refresh,
         });
     }
-    let shown = enumerate(Icons::Deferred, &|| {})?;
+    let shown = enumerate(IconPass::Deferred, &|| {})?;
     let (tx, landed) = mpsc::channel();
     let refresh = std::thread::spawn(move || {
         // Nothing was cached, so the refresh writes what it finds even when
@@ -205,7 +205,7 @@ fn to_entries(apps: Vec<App>) -> Vec<Entry> {
     unsafe_code,
     reason = "enumerates shell:AppsFolder through COM shell interfaces"
 )]
-fn enumerate(icons: Icons, landed: &dyn Fn()) -> Result<Vec<App>> {
+fn enumerate(icons: IconPass, landed: &dyn Fn()) -> Result<Vec<App>> {
     let _span = tracing::debug_span!("drun_apps_folder_enumerate").entered();
     let _com = ComApartment::enter();
 
@@ -247,8 +247,8 @@ fn enumerate(icons: Icons, landed: &dyn Fn()) -> Result<Vec<App>> {
         .into_iter()
         .map(|(label, id, item)| {
             let icon = match icons {
-                Icons::Extract => icons_windows::icon_for_app(&item, &id).inspect(|_| landed()),
-                Icons::Deferred => icons_windows::icon_cache_path(&id),
+                IconPass::Extract => icons_windows::icon_for_app(&item, &id).inspect(|_| landed()),
+                IconPass::Deferred => icons_windows::icon_cache_path(&id),
             };
             let icon = icon.map(|path| path.to_string_lossy().into_owned());
             App { label, id, icon }
@@ -264,10 +264,10 @@ fn enumerate(icons: Icons, landed: &dyn Fn()) -> Result<Vec<App>> {
 fn refresh_cache(
     cache: &Path,
     previous: &[App],
-    enumerate: impl Fn(Icons, &dyn Fn()) -> Result<Vec<App>>,
+    enumerate: impl Fn(IconPass, &dyn Fn()) -> Result<Vec<App>>,
     landed: &dyn Fn(),
 ) {
-    match enumerate(Icons::Extract, landed) {
+    match enumerate(IconPass::Extract, landed) {
         Ok(apps) if apps != previous => {
             if let Err(e) = write_cache(cache, &apps) {
                 tracing::warn!("drun app cache write failed: {e}");
@@ -469,14 +469,14 @@ mod tests {
 
     /// Stands in for the shell's list: deferred icons under `C:\deferred`,
     /// extracted ones under `C:\extracted`, each reported as it lands.
-    fn two_apps(icons: Icons, landed: &dyn Fn()) -> Result<Vec<App>> {
+    fn two_apps(icons: IconPass, landed: &dyn Fn()) -> Result<Vec<App>> {
         let dir = match icons {
-            Icons::Deferred => "deferred",
-            Icons::Extract => "extracted",
+            IconPass::Deferred => "deferred",
+            IconPass::Extract => "extracted",
         };
         Ok(["Notepad", "Paint"]
             .map(|label| {
-                if icons == Icons::Extract {
+                if icons == IconPass::Extract {
                     landed();
                 }
                 App {
@@ -493,7 +493,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("drun-apps.toml");
         let collected = collect_cached(cache.clone(), two_apps).unwrap();
-        assert_eq!(collected.shown, two_apps(Icons::Deferred, &|| {}).unwrap());
+        assert_eq!(
+            collected.shown,
+            two_apps(IconPass::Deferred, &|| {}).unwrap()
+        );
         collected.refresh.join().unwrap();
         let landed = collected
             .landed
@@ -501,7 +504,7 @@ mod tests {
         assert_eq!(landed.try_iter().count(), 2, "one message per icon");
         assert_eq!(
             load_cache(&cache),
-            Some(two_apps(Icons::Extract, &|| {}).unwrap())
+            Some(two_apps(IconPass::Extract, &|| {}).unwrap())
         );
     }
 
@@ -509,7 +512,7 @@ mod tests {
     fn a_cold_collect_caches_a_list_that_matches_the_one_shown() {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("drun-apps.toml");
-        let same = |_: Icons, _: &dyn Fn()| Ok(vec![app("Notepad", "notepad")]);
+        let same = |_: IconPass, _: &dyn Fn()| Ok(vec![app("Notepad", "notepad")]);
         let collected = collect_cached(cache.clone(), same).unwrap();
         collected.refresh.join().unwrap();
         assert_eq!(load_cache(&cache), Some(vec![app("Notepad", "notepad")]));
@@ -520,8 +523,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("drun-apps.toml");
         write_cache(&cache, &[app("Notepad", "notepad")]).unwrap();
-        let extract_only = |icons: Icons, landed: &dyn Fn()| {
-            assert_eq!(icons, Icons::Extract, "a warm collect never defers");
+        let extract_only = |icons: IconPass, landed: &dyn Fn()| {
+            assert_eq!(icons, IconPass::Extract, "a warm collect never defers");
             two_apps(icons, landed)
         };
         let collected = collect_cached(cache.clone(), extract_only).unwrap();
@@ -530,7 +533,7 @@ mod tests {
         collected.refresh.join().expect("the refresh extracts");
         assert_eq!(
             load_cache(&cache),
-            Some(two_apps(Icons::Extract, &|| {}).unwrap()),
+            Some(two_apps(IconPass::Extract, &|| {}).unwrap()),
             "a changed list is cached"
         );
     }
@@ -541,7 +544,7 @@ mod tests {
     #[test]
     fn enumerate_lists_system_tools_with_icons() {
         let landed = std::cell::Cell::new(0);
-        let apps = enumerate(Icons::Extract, &|| landed.set(landed.get() + 1))
+        let apps = enumerate(IconPass::Extract, &|| landed.set(landed.get() + 1))
             .expect("shell:AppsFolder must enumerate");
         assert_eq!(
             landed.get(),

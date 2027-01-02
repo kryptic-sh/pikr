@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use crate::cli::{
     Cli,
-    Mode,
+    ModeKind,
 };
 use crate::config::Config;
 use crate::modes;
@@ -94,7 +94,7 @@ pub fn run(mut cli: Cli, startup_started: Instant) -> Result<()> {
 }
 
 fn collect_entries(
-    chosen_mode: Mode,
+    chosen_mode: ModeKind,
     loading: Option<&str>,
     bare_prompt: bool,
     startup_started: Instant,
@@ -105,7 +105,7 @@ fn collect_entries(
     // --loading: open now, read stdin on a thread; rows arrive later.
     let pending = match (loading, chosen_mode) {
         // `Cli::validate` refuses --loading with -P.
-        (Some(_), Mode::Dmenu) => Some(modes::dmenu::read_stdin_in_background()?),
+        (Some(_), ModeKind::Dmenu) => Some(modes::dmenu::read_stdin_in_background()?),
         _ => None,
     };
     // -P and --lines 0 are bare prompts: no rows, and stdin is left unread.
@@ -132,7 +132,7 @@ fn collect_entries(
 fn build_app_state(
     cli: Cli,
     cfg: &Config,
-    chosen_mode: Mode,
+    chosen_mode: ModeKind,
     entries: Vec<Arc<modes::Entry>>,
     calc_separators: modes::calc::Separators,
 ) -> AppState {
@@ -146,7 +146,7 @@ fn build_app_state(
         picker.query_cursor = text.chars().count();
     }
 
-    let calc_rates = if chosen_mode == Mode::Calc {
+    let calc_rates = if chosen_mode == ModeKind::Calc {
         crate::modes::calc::load_rates()
     } else {
         crate::modes::calc::Rates::default()

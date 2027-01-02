@@ -17,7 +17,7 @@ use super::view::ICON_SIZE;
 use crate::picker::icons::IconCache;
 
 /// Icons registered in the renderer's image atlas, by file.
-pub struct Icons {
+pub struct IconAtlas {
     cache: IconCache,
     /// The decoded image each file's registration was made from, so a file
     /// decoded afresh (changed on disk) is registered again.
@@ -28,7 +28,7 @@ pub struct Icons {
     pub scale: u32,
 }
 
-impl Icons {
+impl IconAtlas {
     /// Icons looked up in `themes` first; see [`IconCache::new`].
     pub fn new(themes: &[String]) -> Self {
         Self {

@@ -1,6 +1,6 @@
 //! Ctrl-P / Ctrl-N query-history recall with live draft preservation.
 
-use crate::cli::Mode as CliMode;
+use crate::cli::ModeKind;
 use crate::picker::history::History;
 use crate::picker::state::PickerState;
 
@@ -22,7 +22,7 @@ impl Recall {
 
     /// Ctrl-P: step back through this mode's query history, stashing the
     /// live draft on the first step.
-    pub(super) fn prev(&mut self, mode: CliMode, history: &History, picker: &mut PickerState) {
+    pub(super) fn prev(&mut self, mode: ModeKind, history: &History, picker: &mut PickerState) {
         let total = history.len(mode);
         if total == 0 {
             return;
@@ -42,7 +42,7 @@ impl Recall {
 
     /// Ctrl-N: step forward through history, back to the live draft after the
     /// most recent entry. Does nothing unless recall is active.
-    pub(super) fn next(&mut self, mode: CliMode, history: &History, picker: &mut PickerState) {
+    pub(super) fn next(&mut self, mode: ModeKind, history: &History, picker: &mut PickerState) {
         match self.cursor {
             None => {}
             Some(0) => {

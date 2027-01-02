@@ -16,14 +16,14 @@ pub struct Config {
     pub max_results: usize,
     pub case_sensitive: bool,
     pub theme: Theme,
-    pub calc: Calc,
+    pub calc: CalcConfig,
 }
 
 /// `[calc]`: how calc mode reads and writes numbers. Each separator unset
 /// follows the system's locale.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Calc {
+pub struct CalcConfig {
     /// `"."` or `","`.
     pub decimal_separator: Option<char>,
     /// Between groups of three digits, such as `","`, `"."`, `"'"` or `" "`.
@@ -51,7 +51,7 @@ impl Default for Config {
             max_results: 256,
             case_sensitive: false,
             theme: Theme::default(),
-            calc: Calc::default(),
+            calc: CalcConfig::default(),
         }
     }
 }

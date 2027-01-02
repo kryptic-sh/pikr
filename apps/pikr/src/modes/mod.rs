@@ -184,15 +184,15 @@ pub trait Mode {
 }
 
 /// Construct the mode implementation for `mode`.
-pub fn build(mode: crate::cli::Mode) -> Box<dyn Mode> {
+pub fn build(mode: crate::cli::ModeKind) -> Box<dyn Mode> {
     match mode {
-        crate::cli::Mode::Calc => Box::new(calc::Calc::default()),
-        crate::cli::Mode::Clipboard => Box::new(clipboard::Clipboard),
-        crate::cli::Mode::Dmenu => Box::new(dmenu::Dmenu),
-        crate::cli::Mode::Drun => Box::new(drun::Drun::default()),
-        crate::cli::Mode::Emoji => Box::new(emoji::Emoji),
-        crate::cli::Mode::Run => Box::new(run::Run),
-        crate::cli::Mode::Ssh => Box::new(ssh::Ssh),
+        crate::cli::ModeKind::Calc => Box::new(calc::Calc::default()),
+        crate::cli::ModeKind::Clipboard => Box::new(clipboard::Clipboard),
+        crate::cli::ModeKind::Dmenu => Box::new(dmenu::Dmenu),
+        crate::cli::ModeKind::Drun => Box::new(drun::Drun::default()),
+        crate::cli::ModeKind::Emoji => Box::new(emoji::Emoji),
+        crate::cli::ModeKind::Run => Box::new(run::Run),
+        crate::cli::ModeKind::Ssh => Box::new(ssh::Ssh),
     }
 }
 
@@ -237,18 +237,18 @@ mod tests {
     #[test]
     fn build_constructs_a_mode_for_every_cli_mode() {
         let modes = [
-            crate::cli::Mode::Calc,
-            crate::cli::Mode::Clipboard,
-            crate::cli::Mode::Dmenu,
-            crate::cli::Mode::Drun,
-            crate::cli::Mode::Emoji,
-            crate::cli::Mode::Run,
-            crate::cli::Mode::Ssh,
+            crate::cli::ModeKind::Calc,
+            crate::cli::ModeKind::Clipboard,
+            crate::cli::ModeKind::Dmenu,
+            crate::cli::ModeKind::Drun,
+            crate::cli::ModeKind::Emoji,
+            crate::cli::ModeKind::Run,
+            crate::cli::ModeKind::Ssh,
         ];
         for mode in modes {
             let _built = super::build(mode);
         }
-        let mut emoji = super::build(crate::cli::Mode::Emoji);
+        let mut emoji = super::build(crate::cli::ModeKind::Emoji);
         assert!(!emoji.collect().unwrap().is_empty());
     }
 }
