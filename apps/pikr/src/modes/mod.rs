@@ -89,7 +89,10 @@ impl Entry {
     /// accept path must observe. Args are supplied via [`Entry::with_args`].
     /// Unix-only in practice: nothing on Windows calls it (see the `ExecWait`
     /// variant's note), so silence the dead-code lint there.
-    #[cfg_attr(windows, allow(dead_code))]
+    #[cfg_attr(
+        windows,
+        allow(dead_code, reason = "only constructed by Unix clipboard mode")
+    )]
     pub fn exec_wait(label: impl Into<String>, program: impl Into<String>) -> Self {
         Self {
             label: label.into(),
@@ -102,7 +105,10 @@ impl Entry {
         }
     }
 
-    #[cfg_attr(windows, allow(dead_code))]
+    #[cfg_attr(
+        windows,
+        allow(dead_code, reason = "only called by Unix clipboard mode")
+    )]
     pub fn with_args(mut self, args: Vec<String>) -> Self {
         match &mut self.payload {
             Payload::Exec { args: a, .. } | Payload::ExecWait { args: a, .. } => *a = args,
@@ -129,14 +135,26 @@ pub enum Payload {
     /// `unix_impl`); it must exist on every platform because `execute` and
     /// the frecency `payload_key` match it exhaustively. On Windows builds
     /// nothing constructs it, so silence the dead-code lint there.
-    #[cfg_attr(windows, allow(dead_code))]
+    #[cfg_attr(
+        windows,
+        allow(
+            dead_code,
+            reason = "only constructed on Unix in production; kept cross-platform for exhaustive matching"
+        )
+    )]
     ExecWait { program: String, args: Vec<String> },
     /// Write a string directly to the system clipboard (no subprocess).
     /// Constructed only by the Windows clipboard mode (`modes/clipboard.rs`
     /// `windows_impl`); it must exist on every platform because `execute` and
     /// the frecency `payload_key` match it exhaustively. On non-Windows
     /// builds nothing constructs it, so silence the dead-code lint there.
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg_attr(
+        not(windows),
+        allow(
+            dead_code,
+            reason = "only constructed on Windows in production; kept cross-platform for exhaustive matching"
+        )
+    )]
     SetClipboard(String),
     /// Activate a `shell:AppsFolder` item by its app id (AppUserModelID,
     /// known-folder path, or protocol URL) the way Start does. Constructed
@@ -144,7 +162,13 @@ pub enum Payload {
     /// exist on every platform because `execute` and the frecency
     /// `payload_key` match it exhaustively. On non-Windows builds nothing
     /// constructs it, so silence the dead-code lint there.
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg_attr(
+        not(windows),
+        allow(
+            dead_code,
+            reason = "only constructed by Windows drun mode; kept cross-platform for exhaustive matching"
+        )
+    )]
     ShellApp(String),
 }
 

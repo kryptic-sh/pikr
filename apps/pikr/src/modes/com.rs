@@ -1,5 +1,4 @@
 //! Windows COM single-threaded apartment guard.
-#![allow(unsafe_code)]
 
 use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED,
@@ -21,6 +20,7 @@ pub(super) struct ComApartment {
 }
 
 impl ComApartment {
+    #[expect(unsafe_code, reason = "initializes COM as STA on the current thread")]
     pub(super) fn enter() -> Self {
         // SAFETY: initializes COM as a single-threaded apartment for the
         // current thread; paired with `CoUninitialize` on drop when `hr.is_ok()`.
@@ -30,6 +30,7 @@ impl ComApartment {
 }
 
 impl Drop for ComApartment {
+    #[expect(unsafe_code, reason = "uninitializes the thread's COM STA apartment")]
     fn drop(&mut self) {
         if self.joined {
             // SAFETY: `self.joined` is true only when `CoInitializeEx`

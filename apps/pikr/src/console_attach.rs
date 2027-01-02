@@ -14,9 +14,11 @@
 //! shim, AttachConsole fails with `ERROR_INVALID_HANDLE` and the GUI path
 //! proceeds unchanged — exactly what we want.
 
-#![allow(unsafe_code)]
-
 #[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "attaches to the parent Win32 console via AttachConsole"
+)]
 pub fn attach_parent_console() {
     use windows::Win32::System::Console::{
         ATTACH_PARENT_PROCESS,
@@ -45,6 +47,10 @@ pub fn attach_parent_console() {}
 /// console's handles, they closed or would share the launching terminal;
 /// spawned in here they stayed open.
 #[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "detaches and clears Win32 std handles around child spawn"
+)]
 pub fn without_console<T>(f: impl FnOnce() -> T) -> T {
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::Console::{

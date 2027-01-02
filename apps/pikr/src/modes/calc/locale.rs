@@ -5,7 +5,6 @@
 //! `localeconv()` under the environment's `LC_NUMERIC` (from `LC_ALL`,
 //! `LC_NUMERIC` or `LANG`). Verified on Windows only; the unix path is
 //! exercised by CI's Linux and macOS test runs, which check that it answers.
-#![allow(unsafe_code)]
 
 use super::format::Separators;
 
@@ -79,6 +78,10 @@ fn one_char(text: &str) -> Option<char> {
 }
 
 #[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "queries the Win32 user locale via GetLocaleInfoEx"
+)]
 fn system() -> System {
     use windows::Win32::Globalization::{
         GetLocaleInfoEx,
@@ -102,6 +105,10 @@ fn system() -> System {
 }
 
 #[cfg(unix)]
+#[expect(
+    unsafe_code,
+    reason = "queries the C locale via setlocale and localeconv"
+)]
 fn system() -> System {
     use std::ffi::CStr;
 

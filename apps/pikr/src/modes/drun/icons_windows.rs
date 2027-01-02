@@ -12,7 +12,6 @@
 //!
 //! When extraction fails `icon_for_app` falls back to Windows' generic-app
 //! icon, cached once at `%LOCALAPPDATA%\pikr\icon-cache\__fallback__.png`.
-#![allow(unsafe_code)]
 
 use std::path::{
     Path,
@@ -163,6 +162,10 @@ pub(super) fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()>
 struct OwnedBitmap(HBITMAP);
 
 impl Drop for OwnedBitmap {
+    #[expect(
+        unsafe_code,
+        reason = "deletes a caller-owned HBITMAP via DeleteObject"
+    )]
     fn drop(&mut self) {
         if !self.0.is_invalid() {
             // SAFETY: `self.0` is a valid caller-owned GDI bitmap handle and
@@ -178,6 +181,7 @@ impl Drop for OwnedBitmap {
 struct OwnedIcon(HICON);
 
 impl Drop for OwnedIcon {
+    #[expect(unsafe_code, reason = "destroys a caller-owned HICON via DestroyIcon")]
     fn drop(&mut self) {
         if !self.0.is_invalid() {
             // SAFETY: `self.0` is a valid caller-owned `HICON` and has not
@@ -193,6 +197,7 @@ impl Drop for OwnedIcon {
 struct ScreenDc(HDC);
 
 impl ScreenDc {
+    #[expect(unsafe_code, reason = "acquires the screen DC via GetDC")]
     fn acquire() -> Option<Self> {
         // SAFETY: `None` requests the screen device context without a window.
         let hdc = unsafe { GetDC(None) };
@@ -201,6 +206,7 @@ impl ScreenDc {
 }
 
 impl Drop for ScreenDc {
+    #[expect(unsafe_code, reason = "releases the screen DC via ReleaseDC")]
     fn drop(&mut self) {
         // SAFETY: `self.0` is a valid DC returned by `GetDC(None)` and has
         // not been released yet.
@@ -211,6 +217,10 @@ impl Drop for ScreenDc {
 }
 
 /// Render `item`'s icon (never a content thumbnail) to PNG bytes.
+#[expect(
+    unsafe_code,
+    reason = "requests an item HBITMAP through IShellItemImageFactory::GetImage"
+)]
 fn extract_item_icon_png(item: &IShellItem) -> Option<Vec<u8>> {
     use windows::Win32::Foundation::SIZE;
     use windows::Win32::UI::Shell::{
@@ -237,6 +247,10 @@ fn extract_item_icon_png(item: &IShellItem) -> Option<Vec<u8>> {
 /// Using a synthesized `application.exe` filename with `FILE_ATTRIBUTE_NORMAL`
 /// therefore yields the standard Windows application icon regardless of
 /// whether the file exists, following the user's current icon theme.
+#[expect(
+    unsafe_code,
+    reason = "queries the shell file-type icon via SHGetFileInfoW"
+)]
 fn extract_generic_app_icon_png() -> Option<Vec<u8>> {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
@@ -280,6 +294,10 @@ fn extract_generic_app_icon_png() -> Option<Vec<u8>> {
 ///
 /// Does **not** call `DestroyIcon` on `hicon` — ownership stays with the
 /// caller. The colour and mask bitmaps `GetIconInfo` creates are deleted here.
+#[expect(
+    unsafe_code,
+    reason = "extracts colour and mask bitmaps from HICON via GetIconInfo"
+)]
 fn hicon_to_png(hicon: HICON) -> Option<Vec<u8>> {
     use windows::Win32::UI::WindowsAndMessaging::{
         GetIconInfo,
@@ -308,6 +326,10 @@ fn hbitmap_to_png(hbm: HBITMAP) -> Option<Vec<u8>> {
 }
 
 /// Read `hbm`'s non-empty pixel dimensions via `GetObjectW`.
+#[expect(
+    unsafe_code,
+    reason = "reads BITMAP dimensions from HBITMAP via GetObjectW"
+)]
 fn bitmap_size(hbm: HBITMAP) -> Option<(u32, u32)> {
     use windows::Win32::Graphics::Gdi::{
         BITMAP,
@@ -338,6 +360,10 @@ fn bitmap_size(hbm: HBITMAP) -> Option<(u32, u32)> {
 }
 
 /// Copy `hbm`'s pixels as 32 bpp top-down BGRA via `GetDIBits`.
+#[expect(
+    unsafe_code,
+    reason = "copies bitmap pixel data into the BGRA buffer via GetDIBits"
+)]
 fn read_bgra_pixels(hbm: HBITMAP, width: u32, height: u32) -> Option<Vec<u8>> {
     use windows::Win32::Graphics::Gdi::{
         BI_RGB,

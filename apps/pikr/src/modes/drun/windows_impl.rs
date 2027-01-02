@@ -24,7 +24,6 @@
 //! with no cache, [`collect`] lists the apps without extracting, each pointing
 //! at the file its icon will be cached in, and the background enumeration
 //! extracts them. A row draws its icon once the file lands.
-#![allow(unsafe_code)]
 
 use super::icons_windows;
 use crate::modes::com::ComApartment;
@@ -156,6 +155,10 @@ fn collect_cached(
 }
 
 /// Activate the AppsFolder item `app_id` through the shell, as Start does.
+#[expect(
+    unsafe_code,
+    reason = "launches the AppsFolder item via ShellExecuteExW"
+)]
 pub fn launch(app_id: &str) -> Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows::Win32::UI::Shell::{
@@ -198,6 +201,10 @@ fn to_entries(apps: Vec<App>) -> Vec<Entry> {
 /// Walk `shell:AppsFolder` and return its launchable items sorted by label,
 /// with their icons as `icons` says, calling `landed` once each extracted
 /// icon's file is in place.
+#[expect(
+    unsafe_code,
+    reason = "enumerates shell:AppsFolder through COM shell interfaces"
+)]
 fn enumerate(icons: Icons, landed: &dyn Fn()) -> Result<Vec<App>> {
     let _span = tracing::debug_span!("drun_apps_folder_enumerate").entered();
     let _com = ComApartment::enter();
@@ -323,6 +330,10 @@ fn is_launchable(label: &str, app_id: &str) -> bool {
 struct CoTaskMemPwstr(windows::core::PWSTR);
 
 impl Drop for CoTaskMemPwstr {
+    #[expect(
+        unsafe_code,
+        reason = "frees COM task-allocated PWSTR via CoTaskMemFree"
+    )]
     fn drop(&mut self) {
         if !self.0.is_null() {
             // SAFETY: `self.0` was allocated by a COM call (`GetDisplayName`)
@@ -334,6 +345,10 @@ impl Drop for CoTaskMemPwstr {
 
 /// Read one of `item`'s names, freeing the shell-allocated buffer. `None` when
 /// the shell has no such name or it is not valid UTF-16.
+#[expect(
+    unsafe_code,
+    reason = "reads shell item display name via IShellItem::GetDisplayName and PWSTR::to_string"
+)]
 fn display_name(item: &IShellItem, kind: SIGDN) -> Option<String> {
     // SAFETY: `item` is a valid `IShellItem` and `GetDisplayName` returns a
     // COM task-allocated `PWSTR` freed by `CoTaskMemPwstr`.
