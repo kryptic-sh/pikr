@@ -489,6 +489,12 @@ impl<'a> Window<'a> {
                     }
                 }
             }
+            if exit.is_none()
+                && let Content::Picker { session, .. } = &mut content
+                && let Some(redraws) = session.take_redraws()
+            {
+                landing = redraws.map(|rx| self.forward(rx));
+            }
             if exit.is_none() && self.close_at.is_some_and(|at| Instant::now() >= at) {
                 tracing::debug!("the keyboard focus did not come back; closing");
                 exit = Some((Vec::new(), 1));

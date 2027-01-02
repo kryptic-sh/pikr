@@ -8,6 +8,12 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- Switching modes with `:` no longer loses calc's locale separators and exchange
+  rates, empties `:dmenu` after leaving a dmenu list, or drops `:drun`, `:run`
+  and `:ssh` on Windows.
+
 ## [0.11.0] - 2026-12-23
 
 ### Added

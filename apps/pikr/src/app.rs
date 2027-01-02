@@ -59,25 +59,15 @@ pub fn run(cli: Cli, startup_started: Instant) -> Result<()> {
     let chosen_mode = cli.chosen_mode();
     tracing::info!(?chosen_mode, "pikr starting");
 
-    // Only calc needs them, and asking the system is not free on unix (it
-    // switches the C locale), so other modes keep the default. This runs
-    // before any thread starts, which that switch requires: before
-    // collecting, which starts calc's exchange-rate refresh.
-    let calc_separators = if chosen_mode == Mode::Calc {
-        crate::modes::calc::separators(cfg.calc.decimal_separator, cfg.calc.thousands_separator)
-    } else {
-        crate::modes::calc::Separators::default()
-    };
+    // Asking the system for calc's separators switches the C locale on unix,
+    // which is not thread-safe, so it runs at startup before any thread starts
+    // (before `--loading` reads stdin and before `mode.collect` starts calc's
+    // exchange-rate refresh) — unconditionally so switching to `:calc` later
+    // still has the locale and `[calc]` config separators.
+    let calc_separators =
+        crate::modes::calc::separators(cfg.calc.decimal_separator, cfg.calc.thousands_separator);
 
-    let mut mode: Box<dyn modes::Mode> = match chosen_mode {
-        Mode::Calc => Box::new(modes::calc::Calc::default()),
-        Mode::Clipboard => Box::new(modes::clipboard::Clipboard),
-        Mode::Dmenu => Box::new(modes::dmenu::Dmenu),
-        Mode::Drun => Box::new(modes::drun::Drun::default()),
-        Mode::Emoji => Box::new(modes::emoji::Emoji),
-        Mode::Run => Box::new(modes::run::Run),
-        Mode::Ssh => Box::new(modes::ssh::Ssh),
-    };
+    let mut mode = modes::build(chosen_mode);
 
     let phase_started = Instant::now();
     // --loading: open now, read stdin on a thread; rows arrive later.
@@ -121,11 +111,17 @@ pub fn run(cli: Cli, startup_started: Instant) -> Result<()> {
         calc_separators,
         &calc_rates,
     );
+    let dmenu_entries = if chosen_mode == Mode::Dmenu {
+        entries.clone()
+    } else {
+        Vec::new()
+    };
     let app = AppState {
         picker,
         usage_keys: crate::picker::frecency::entry_keys(&entries),
         match_keys: crate::picker::matcher::match_keys(&entries),
         entries,
+        dmenu_entries,
         matches: Vec::new(),
         g_pending: false,
         cli_mode: chosen_mode,

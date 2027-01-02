@@ -34,6 +34,8 @@ pub use locale::{
     separators,
     validate as validate_separators,
 };
+#[cfg(test)]
+pub(crate) use rates::tests::sample_rates;
 pub use rates::{
     Rates,
     load as load_rates,

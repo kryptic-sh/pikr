@@ -428,6 +428,26 @@ fn ex_prompt_switches_mode_then_quits() {
 }
 
 #[test]
+fn switching_from_dmenu_to_emoji_and_back_keeps_dmenu_entries() {
+    let got = run(
+        picker(fruit(), ""),
+        &[
+            key(ESCAPE),
+            Input::Text(":"),
+            Input::Text("emoji"),
+            key(RETURN),
+            // Still in Normal mode after the switch.
+            Input::Text(":"),
+            Input::Text("dmenu"),
+            key(RETURN),
+            key(DOWN),
+            key(RETURN),
+        ],
+    );
+    assert_eq!(got, (stdout("banana"), 0));
+}
+
+#[test]
 fn message_modal_exits_0_on_one_escape() {
     let content = Content::Message("hello".into());
     assert_eq!(
@@ -502,22 +522,10 @@ impl Watch {
     }
 }
 
-/// Whether pikr draws again, with no input, once its first frame is done,
-/// for each of [`WATCH_ROUNDS`] rounds: with `redraw`, after messages say
-/// files the rows draw from have landed.
-fn draws_again(redraw: bool) -> bool {
-    let (tx, rx) = mpsc::channel();
-    let Content::Picker {
-        session, pending, ..
-    } = picker(fruit(), "")
-    else {
-        unreachable!("picker builds a picker");
-    };
-    let content = Content::Picker {
-        session,
-        pending,
-        redraws: Some(rx),
-    };
+/// Whether `content` draws again, with no input, once its first frame is
+/// done, for each of [`WATCH_ROUNDS`] rounds: with `redraw`, after messages
+/// sent on `tx` say files the rows draw from have landed.
+fn watch_redraws(content: Content, tx: mpsc::Sender<()>, redraw: bool) -> bool {
     let drew = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&drew);
     with_window(
@@ -538,10 +546,51 @@ fn draws_again(redraw: bool) -> bool {
     drew.load(Ordering::SeqCst)
 }
 
+/// [`watch_redraws`] with `rx` wired into `Content::Picker::redraws` at
+/// startup.
+fn draws_again(redraw: bool) -> bool {
+    let (tx, rx) = mpsc::channel();
+    let Content::Picker {
+        session, pending, ..
+    } = picker(fruit(), "")
+    else {
+        unreachable!("picker builds a picker");
+    };
+    let content = Content::Picker {
+        session,
+        pending,
+        redraws: Some(rx),
+    };
+    watch_redraws(content, tx, redraw)
+}
+
 #[test]
 fn a_file_landing_draws_the_rows_again() {
     assert!(!draws_again(false), "an idle loop draws nothing");
     assert!(draws_again(true), "the landed file is never drawn");
+}
+
+#[test]
+fn a_mode_switch_redraw_receiver_draws_the_rows_again() {
+    let (tx, rx) = mpsc::channel();
+    let Content::Picker {
+        mut session,
+        pending,
+        ..
+    } = picker(fruit(), "")
+    else {
+        unreachable!("picker builds a picker");
+    };
+    session.set_pending_redraws(Some(rx));
+    let content = Content::Picker {
+        session,
+        pending,
+        redraws: None,
+    };
+    assert!(
+        watch_redraws(content, tx, true),
+        "mode switch redraw receiver did not reach the event loop"
+    );
 }
 
 #[test]
