@@ -33,7 +33,16 @@ impl AppState {
     /// fall through to history-only ranking so the user can still scrub past
     /// expressions while typing a new one.
     pub(super) fn rerank_calc(&mut self, query: &str) {
-        let empty: Rc<Vec<u32>> = Rc::new(Vec::new());
+        self.build_calc_rows(query);
+        self.matches = self.build_calc_matches(query);
+        self.matches.truncate(self.max_results);
+        self.picker.clamp_selected(self.matches.len());
+    }
+
+    /// Evaluates the live query (if non-empty) and rebuilds `self.entries`
+    /// and `self.calc_live_row` with the live row first, followed by
+    /// deduplicated precomputed calc history rows.
+    fn build_calc_rows(&mut self, query: &str) {
         let trimmed = query.trim();
         let live_eval = if trimmed.is_empty() {
             None
@@ -80,11 +89,15 @@ impl AppState {
             entries.push(mk_entry(expr, result));
         }
         self.set_entries(entries);
-
         self.calc_live_row = live_eval.is_some();
-        let live_offset = usize::from(live_eval.is_some());
+    }
+
+    /// Ranks the calc history rows behind any pinned live row.
+    fn build_calc_matches(&mut self, query: &str) -> Vec<Match> {
+        let empty: Rc<Vec<u32>> = Rc::new(Vec::new());
+        let live_offset = usize::from(self.calc_live_row);
         let mut matches: Vec<Match> = Vec::new();
-        if live_eval.is_some() {
+        if self.calc_live_row {
             // Live entry always sits at the top, unfiltered, with no
             // highlight spans (the whole label is the user's input).
             matches.push(Match {
@@ -95,11 +108,11 @@ impl AppState {
             });
         }
 
-        if trimmed.is_empty() {
+        if query.trim().is_empty() {
             // Empty query → show every historic entry verbatim, newest first.
-            for i in 0..history.len() {
+            for index in live_offset..self.entries.len() {
                 matches.push(Match {
-                    index: live_offset + i,
+                    index,
                     score: 0,
                     positions: empty.clone(),
                     desc_positions: empty.clone(),
@@ -119,9 +132,7 @@ impl AppState {
             }
         }
 
-        self.matches = matches;
-        self.matches.truncate(self.max_results);
-        self.picker.clamp_selected(self.matches.len());
+        matches
     }
 
     /// Updates calc's exchange rates and recomputes history results without reranking.
