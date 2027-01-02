@@ -267,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn radix_and_exponent_literals() {
+    fn radix_and_exponent_literals_parse() {
         assert_eq!(num("0xff", EN), Some(q(255, 1)));
         assert_eq!(num("0b101", EN), Some(q(5, 1)));
         assert_eq!(num("0o17", EN), Some(q(15, 1)));
@@ -285,7 +285,7 @@ mod tests {
     }
 
     #[test]
-    fn typographic_operators_and_argument_separators() {
+    fn typographic_operators_and_separators_tokenize() {
         assert_eq!(
             tokens("5 × 3 ÷ 2 − 1 ** 2", EN),
             Some(vec![
