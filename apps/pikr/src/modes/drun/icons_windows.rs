@@ -250,32 +250,23 @@ fn hicon_to_png(hicon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option
 
 /// Copy a bitmap's pixels out as 32 bpp and encode them as PNG bytes.
 ///
-/// Steps:
-/// 1. `GetObjectW` — reads width / height from the `BITMAP` struct.
-/// 2. `GetDIBits`  — copies pixel data as 32 bpp BGRA, top-down.
-/// 3. BGRA → RGBA through `crcbl_image::raw::convert`.
-/// 4. Encode with `crcbl_image::png::encode` → PNG bytes.
-///
 /// Leaves `hbm` alive; the caller owns it. Returns `None` on any step failure.
 fn hbitmap_to_png(hbm: HBITMAP) -> Option<Vec<u8>> {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::Graphics::Gdi::{
-        BI_RGB,
-        BITMAP,
-        BITMAPINFO,
-        BITMAPINFOHEADER,
-        DIB_RGB_COLORS,
-        GetDC,
-        GetDIBits,
-        GetObjectW,
-        ReleaseDC,
-    };
-
     if hbm.is_invalid() {
         return None;
     }
+    let (width, height) = bitmap_size(hbm)?;
+    let pixels = read_bgra_pixels(hbm, width, height)?;
+    encode_bgra_png(&pixels, width, height)
+}
 
-    // --- Step 1: GetObjectW to read bitmap dimensions ---
+/// Read `hbm`'s non-empty pixel dimensions via `GetObjectW`.
+fn bitmap_size(hbm: HBITMAP) -> Option<(u32, u32)> {
+    use windows::Win32::Graphics::Gdi::{
+        BITMAP,
+        GetObjectW,
+    };
+
     let mut bm: BITMAP = unsafe { std::mem::zeroed() };
     let got = unsafe {
         GetObjectW(
@@ -288,28 +279,44 @@ fn hbitmap_to_png(hbm: HBITMAP) -> Option<Vec<u8>> {
         return None;
     }
 
-    // `GetDIBits` writes `width * height * 4` bytes into `pixels`, so the
-    // buffer size must be computed without wrapping — a wrapped product
-    // would under-allocate and let GDI write past the end.
     let (Ok(width), Ok(height)) = (u32::try_from(bm.bmWidth), u32::try_from(bm.bmHeight)) else {
         return None;
     };
+    if width == 0 || height == 0 {
+        return None;
+    }
+    Some((width, height))
+}
+
+/// Copy `hbm`'s pixels as 32 bpp top-down BGRA via `GetDIBits`.
+fn read_bgra_pixels(hbm: HBITMAP, width: u32, height: u32) -> Option<Vec<u8>> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{
+        BI_RGB,
+        BITMAPINFO,
+        BITMAPINFOHEADER,
+        DIB_RGB_COLORS,
+        GetDC,
+        GetDIBits,
+        ReleaseDC,
+    };
+
+    // `GetDIBits` writes `width * height * 4` bytes into `pixels`, so the
+    // buffer size must be computed without wrapping — a wrapped product
+    // would under-allocate and let GDI write past the end.
     let len = (width as usize)
         .checked_mul(height as usize)
         .and_then(|n| n.checked_mul(4))
         .filter(|&n| n > 0)?;
 
-    // --- Step 2: GetDIBits — fills pixels as 32 bpp BGRA, top-down ---
-    //
     // Negative biHeight forces top-down scan order (row 0 = top of image),
-    // which `RowOrder::TopDown` below declares.
+    // which `RowOrder::TopDown` in `encode_bgra_png` declares.
     let mut pixels: Vec<u8> = vec![0u8; len];
-
     let mut bmi = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: bm.bmWidth,
-            biHeight: -bm.bmHeight, // negative → top-down
+            biWidth: i32::try_from(width).ok()?,
+            biHeight: -i32::try_from(height).ok()?, // negative → top-down
             biPlanes: 1,
             biBitCount: 32,
             biCompression: BI_RGB.0,
@@ -341,8 +348,11 @@ fn hbitmap_to_png(hbm: HBITMAP) -> Option<Vec<u8>> {
     if rows_copied == 0 {
         return None;
     }
+    Some(pixels)
+}
 
-    // --- Steps 3 and 4: BGRA → RGBA, then PNG ---
+/// Convert 32 bpp top-down BGRA pixels to RGBA and encode as PNG.
+fn encode_bgra_png(pixels: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
     // The alpha bytes are taken as they come, straight and never replaced,
     // as this path has always read them.
     use crcbl_image::raw::{
@@ -360,7 +370,7 @@ fn hbitmap_to_png(hbm: HBITMAP) -> Option<Vec<u8>> {
         rows: RowOrder::TopDown,
         alpha: Alpha::Straight,
         all_zero_alpha: AllZeroAlpha::Transparent,
-        data: &pixels,
+        data: pixels,
     };
     let image = crcbl_image::raw::convert(&raw, &crcbl_image::Limits::DEFAULT).ok()?;
     crcbl_image::png::encode(&image).ok()
