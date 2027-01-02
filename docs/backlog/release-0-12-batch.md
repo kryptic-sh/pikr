@@ -27,7 +27,7 @@ Remaining work for the `0.12.0` release:
 
 1. Check CI verdicts on PR #54 and PR #55, test `work/fix-mode-switch` via PR,
    and fast-forward `main` for Batch 1.
-2. Complete [refactor.md](../plan/refactor.md) slices 2–19 (all 4 owner
-   decisions are recorded in the plan).
+2. Verify refactor slices 2–19 on PR CI and fast-forward `main` (refactor plan
+   retired).
 3. Prune the backlog and cut `0.12.0` via BCTP (minor bump for the breaking CLI
    flag renames in slice 15).

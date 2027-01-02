@@ -33,8 +33,8 @@ scratch `XDG_CACHE_HOME`, `XDG_STATE_HOME`, and `XDG_CONFIG_HOME` directories.
   own workspace: seed with `sh fuzz/seed-corpus.sh`, format with
   `(cd fuzz && cargo fmtv)`.
 - `apps/pikr/src`: `modes/`, `picker/` (state, matching, history),
-  `state_file.rs`, `ui/`. `default-members` is `apps/pikr`: without
-  `--workspace`, cargo skips `xtask`.
+  `state_file.rs`, `ui/`. Directory modules use `mod.rs` (`x/mod.rs`).
+  `default-members` is `apps/pikr`: without `--workspace`, cargo skips `xtask`.
 - Windows and macOS `cfg` arms compile only in CI; FreeBSD's are only linted.
 - Test key handling in `ui/run/headless.rs`, which needs no compositor or GPU;
   `tests/e2e` is for what needs the real binary. It and `startup_gate` pass
