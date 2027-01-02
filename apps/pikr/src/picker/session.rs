@@ -172,7 +172,7 @@ impl Session {
 
     /// Records an accept for frecency and query history, unless `-P` made
     /// the input sensitive.
-    fn record_accept(&mut self, payloads: &[Payload], query: &str) {
+    fn record_accept(&mut self, payloads: &[Payload]) {
         if self.app.password || payloads.is_empty() {
             return;
         }
@@ -181,14 +181,16 @@ impl Session {
             self.app.usage.record(cli_mode, payload);
         }
         self.usage_dirty = true;
-        self.push_history(query);
+        self.push_history();
     }
 
-    fn push_history(&mut self, query: &str) {
-        if self.app.password || query.trim().is_empty() {
+    fn push_history(&mut self) {
+        if self.app.password || self.app.picker.query.trim().is_empty() {
             return;
         }
-        self.app.history.push(self.app.cli_mode, query);
+        self.app
+            .history
+            .push(self.app.cli_mode, &self.app.picker.query);
         self.history_dirty = true;
     }
 
@@ -229,8 +231,7 @@ impl Session {
         };
         let payload = self.app.entries[m.index].payload.clone();
         self.app.picker.selected = mi;
-        let query = self.app.picker.query.clone();
-        self.record_accept(std::slice::from_ref(&payload), &query);
+        self.record_accept(std::slice::from_ref(&payload));
         Outcome::exit(vec![payload], 0)
     }
 
@@ -370,8 +371,7 @@ impl Session {
             Action::StartEx => picker.ex_buf = Some(String::new()),
             Action::Accept => return self.accept(),
             Action::AcceptCustom => {
-                let query = self.app.picker.query.clone();
-                self.push_history(query.trim());
+                self.push_history();
                 return Outcome::exit(vec![self.query_payload()], 0);
             }
             Action::ConfirmKbCustom(index) => {
@@ -443,21 +443,20 @@ impl Session {
             return Outcome::Continue;
         }
         let payloads = self.selected_payloads();
-        let query = self.app.picker.query.clone();
         if !self.app.lists_rows() {
-            self.push_history(query.trim());
+            self.push_history();
             return Outcome::exit(vec![self.query_payload()], 0);
         }
         if payloads.is_empty() {
             // In dmenu mode with no matches, Enter returns the typed query —
             // rofi parity (rofi --dmenu returns the unmatched input).
             if self.app.cli_mode == ModeKind::Dmenu {
-                self.push_history(query.trim());
+                self.push_history();
                 return Outcome::exit(vec![self.query_payload()], 0);
             }
             return Outcome::Continue;
         }
-        self.record_accept(&payloads, &query);
+        self.record_accept(&payloads);
         Outcome::exit(payloads, 0)
     }
 

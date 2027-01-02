@@ -16,7 +16,7 @@ use crate::ui::font_lookup::{
 pub(super) struct Fonts {
     /// The face the theme names, or the system's sans-serif when the theme's
     /// family is not installed.
-    pub(super) theme: Result<Font, String>,
+    pub(super) theme: anyhow::Result<Font>,
     /// The system's fallbacks for the theme's family, in order, for the chars
     /// its face has no glyph for: emoji, CJK, symbols.
     pub(super) fallbacks: Vec<Font>,
@@ -40,7 +40,7 @@ pub(super) fn load_fonts(family: &str, kept: Option<PathBuf>, ready: &mpsc::Send
         (Some(saved), Some(Ok(theme))) => (fonts_of(Ok(theme), &saved), Some(saved)),
         _ => match font_lookup::find(family) {
             Ok(found) => {
-                let theme = Font::from_system(&found.theme).map_err(|e| e.to_string());
+                let theme = Font::from_system(&found.theme).map_err(anyhow::Error::from);
                 let fonts = fonts_of(theme, &found);
                 if fonts.theme.is_ok()
                     && let Some(path) = &kept
@@ -75,7 +75,7 @@ pub(super) fn load_fonts(family: &str, kept: Option<PathBuf>, ready: &mpsc::Send
 }
 
 /// `lookup`'s fallbacks, each read once a glyph needs it, beside `theme`.
-fn fonts_of(theme: Result<Font, String>, lookup: &Lookup) -> Fonts {
+fn fonts_of(theme: anyhow::Result<Font>, lookup: &Lookup) -> Fonts {
     Fonts {
         theme,
         fallbacks: lookup

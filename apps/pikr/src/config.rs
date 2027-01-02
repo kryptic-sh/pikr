@@ -107,13 +107,6 @@ impl Config {
         Self::validate(cfg).map_err(|e| anyhow::anyhow!("config {}: {e}", path.display()))
     }
 
-    /// Parse a config document. The file loader's in-memory half: no
-    /// filesystem, no environment.
-    pub fn from_toml(text: &str) -> Result<Self> {
-        let cfg: Self = toml::from_str(text)?;
-        Self::validate(cfg)
-    }
-
     /// The checks every parsed config goes through, whichever loader read it.
     fn validate(mut cfg: Self) -> Result<Self> {
         // TOML accepts `font_size = nan` / `= inf`; a non-finite value would
@@ -129,9 +122,19 @@ impl Config {
         crate::modes::calc::validate_separators(
             cfg.calc.decimal_separator,
             cfg.calc.thousands_separator,
-        )
-        .map_err(|e| anyhow::anyhow!(e))?;
+        )?;
         Ok(cfg)
+    }
+}
+
+impl std::str::FromStr for Config {
+    type Err = anyhow::Error;
+
+    /// Parse a config document. The file loader's in-memory half: no
+    /// filesystem, no environment.
+    fn from_str(text: &str) -> Result<Self> {
+        let cfg: Self = toml::from_str(text)?;
+        Self::validate(cfg)
     }
 }
 
@@ -174,18 +177,17 @@ mod tests {
 
     /// The fuzz targets' seam: text in, parsed config out, no file involved.
     #[test]
-    fn from_toml_parses_text_without_a_file() {
-        let cfg = Config::from_toml("[calc]\ndecimal_separator = \",\"\n").unwrap();
+    fn from_str_parses_text_without_a_file() {
+        let cfg: Config = "[calc]\ndecimal_separator = \",\"\n".parse().unwrap();
         assert_eq!(cfg.calc.decimal_separator, Some(','));
         assert_eq!(cfg.max_results, 256);
 
-        assert!(Config::from_toml("not toml [").is_err());
-        let err = Config::from_toml(
-            "[calc]
+        assert!("not toml [".parse::<Config>().is_err());
+        let err = "[calc]
 decimal_separator = \",\"
 thousands_separator = \",\"
-",
-        )
+"
+        .parse::<Config>()
         .unwrap_err();
         assert!(err.to_string().contains("both"), "got: {err}");
     }

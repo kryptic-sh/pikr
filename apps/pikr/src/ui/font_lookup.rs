@@ -11,6 +11,7 @@ use std::path::{
     PathBuf,
 };
 
+use anyhow::Context;
 use crcbl_ui::font::system::crcbl_font::{
     FontMatch,
     FontQuery,
@@ -38,7 +39,7 @@ pub struct Lookup {
 
 /// Asks the system for `family`'s face, or the system sans-serif when the
 /// family is not installed, and for `family`'s fallbacks.
-pub fn find(family: &str) -> Result<Lookup, String> {
+pub fn find(family: &str) -> anyhow::Result<Lookup> {
     let system = SystemFonts::new();
     let query = FontQuery::new(family);
     let theme = system
@@ -50,7 +51,7 @@ pub fn find(family: &str) -> Result<Lookup, String> {
             );
             system.find(&FontQuery::new("sans-serif"))
         })
-        .ok_or_else(|| "no sans-serif font installed either".to_string())?;
+        .context("no sans-serif font installed either")?;
     Ok(Lookup {
         theme,
         fallbacks: system.fallbacks(&query),

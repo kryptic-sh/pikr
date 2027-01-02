@@ -85,7 +85,7 @@ pub struct AppStateOptions {
 impl Default for AppStateOptions {
     fn default() -> Self {
         Self {
-            picker: PickerState::new(),
+            picker: PickerState::default(),
             prompt: String::new(),
             max_results: 256,
             case_sensitive: false,
@@ -154,10 +154,9 @@ impl AppState {
     }
 
     pub fn rerank(&mut self) {
-        let query = self.picker.query.clone();
         tracing::debug!(
             mode = ?self.cli_mode,
-            query_len = query.chars().count(),
+            query_len = self.picker.query.chars().count(),
             "picker query reranked"
         );
         // A bare prompt ranks nothing: under -P, rows ranked against the
@@ -167,10 +166,12 @@ impl AppState {
             return;
         }
         if matches!(self.cli_mode, ModeKind::Calc) {
-            self.rerank_calc(&query);
+            self.rerank_calc();
             return;
         }
-        let mut ranked = self.matcher.rank(&self.entries, &self.match_keys, &query);
+        let mut ranked = self
+            .matcher
+            .rank(&self.entries, &self.match_keys, &self.picker.query);
         // Frecency bonus: per-entry, derived from accept history. Added to
         // the nucleo score then re-sort, so heavily-used recent payloads
         // surface above one-off matches with equal text score. Empty query

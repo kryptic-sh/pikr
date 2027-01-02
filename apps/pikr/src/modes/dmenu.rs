@@ -11,10 +11,7 @@ use std::io::{
     IsTerminal,
     Read,
 };
-use std::sync::{
-    Arc,
-    mpsc,
-};
+use std::sync::mpsc;
 
 #[derive(Default)]
 pub struct Dmenu;
@@ -63,10 +60,8 @@ fn read_entries_capped(reader: impl BufRead, max_bytes: u64) -> io::Result<Vec<E
     Ok(entries)
 }
 
-/// What the `--loading` reader sends when stdin closes: the entries, or the
-/// read error as text (the UI's channel signal needs a `Clone` value, which
-/// `io::Error` isn't).
-pub type LoadedEntries = std::result::Result<Arc<Vec<Entry>>, String>;
+/// What the `--loading` reader sends when stdin closes.
+pub type LoadedEntries = io::Result<Vec<Entry>>;
 
 /// `--loading`: read stdin on a background thread so the window can open
 /// before the producer finishes. The result arrives once, when stdin closes.
@@ -82,11 +77,8 @@ fn read_in_background<R: BufRead>(
 ) -> mpsc::Receiver<LoadedEntries> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let loaded = read_entries(open())
-            .map(Arc::new)
-            .map_err(|e| e.to_string());
         // A closed receiver means the window is already gone.
-        let _ = tx.send(loaded);
+        let _ = tx.send(read_entries(open()));
     });
     rx
 }
@@ -162,6 +154,6 @@ e", "abcdefg",
     fn background_read_error_is_sent_not_an_empty_list() {
         let rx = read_in_background(|| io::Cursor::new(b"ok\n\xff\xfe\n".to_vec()));
         let err = rx.recv().unwrap().unwrap_err();
-        assert!(err.contains("UTF-8"), "{err}");
+        assert!(err.to_string().contains("UTF-8"), "{err}");
     }
 }

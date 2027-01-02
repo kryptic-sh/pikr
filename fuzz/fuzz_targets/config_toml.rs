@@ -9,5 +9,5 @@ fuzz_target!(|data: &[u8]| {
     };
 
     // Invalid TOML is an expected answer; a panic is not.
-    let _ = Config::from_toml(text);
+    let _ = text.parse::<Config>();
 });

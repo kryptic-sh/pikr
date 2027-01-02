@@ -136,15 +136,21 @@ fn build_app_state(
     entries: Vec<Arc<modes::Entry>>,
     calc_separators: modes::calc::Separators,
 ) -> AppState {
-    let mut picker = PickerState::new();
-    picker.vim_mode = cli.vim_mode;
-
     // --filter: pre-fill the query and position the cursor at the end before
     // the first rerank.
-    if let Some(ref text) = cli.filter {
-        picker.query = text.clone();
-        picker.query_cursor = text.chars().count();
-    }
+    let (query, query_cursor) = match cli.filter {
+        Some(text) => {
+            let cursor = text.chars().count();
+            (text, cursor)
+        }
+        None => (String::new(), 0),
+    };
+    let picker = PickerState {
+        query,
+        query_cursor,
+        vim_mode: cli.vim_mode,
+        ..PickerState::default()
+    };
 
     let calc_rates = if chosen_mode == ModeKind::Calc {
         crate::modes::calc::load_rates()

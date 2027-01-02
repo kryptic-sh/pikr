@@ -36,8 +36,8 @@ pub struct PickerState {
     pub visual_anchor: Option<usize>,
 }
 
-impl PickerState {
-    pub fn new() -> Self {
+impl Default for PickerState {
+    fn default() -> Self {
         Self {
             query: String::new(),
             query_cursor: 0,
@@ -50,7 +50,9 @@ impl PickerState {
             ex_buf: None,
         }
     }
+}
 
+impl PickerState {
     /// Clamp `selected` to `[0, max)`.
     pub fn clamp_selected(&mut self, max: usize) {
         self.selected = if max == 0 {
@@ -195,8 +197,10 @@ mod tests {
 
     #[test]
     fn clamp_selected_past_end_moves_to_last() {
-        let mut st = PickerState::new();
-        st.selected = 10;
+        let mut st = PickerState {
+            selected: 10,
+            ..PickerState::default()
+        };
         st.clamp_selected(3);
         assert_eq!(st.selected, 2);
     }
@@ -204,8 +208,10 @@ mod tests {
     /// Empty match list with non-zero selected must collapse to 0.
     #[test]
     fn clamp_selected_zero_collapses_nonzero() {
-        let mut st = PickerState::new();
-        st.selected = 5;
+        let mut st = PickerState {
+            selected: 5,
+            ..PickerState::default()
+        };
         st.clamp_selected(0);
         assert_eq!(st.selected, 0);
     }
@@ -215,10 +221,12 @@ mod tests {
         // Regression for the `:mode`-from-Visual bug: a mode switch must
         // leave the picker in Normal with no anchor, or the next Enter
         // executes a range of the new mode's list.
-        let mut st = PickerState::new();
-        st.vim_mode = VimMode::Visual;
-        st.visual_anchor = Some(5);
-        st.count = Some(usize::MAX);
+        let mut st = PickerState {
+            vim_mode: VimMode::Visual,
+            visual_anchor: Some(5),
+            count: Some(usize::MAX),
+            ..PickerState::default()
+        };
         st.reset_after_mode_switch();
         assert_eq!(st.vim_mode, VimMode::Normal);
         assert_eq!(st.visual_anchor, None);
@@ -229,7 +237,7 @@ mod tests {
     /// `usize::MAX` instead of silently wrapping back to a small number.
     #[test]
     fn push_count_digit_saturates_on_overflow() {
-        let mut st = PickerState::new();
+        let mut st = PickerState::default();
         for _ in 0..25 {
             st.push_count_digit(9);
         }

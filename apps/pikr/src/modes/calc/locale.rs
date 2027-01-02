@@ -27,28 +27,22 @@ pub fn separators(decimal: Option<char>, group: Option<char>) -> Separators {
 
 /// Checks a config override, so a bad one fails the config load with a
 /// message rather than silently misreading numbers.
-pub fn validate(decimal: Option<char>, group: Option<char>) -> Result<(), String> {
+pub fn validate(decimal: Option<char>, group: Option<char>) -> anyhow::Result<()> {
     if let Some(d) = decimal
         && d != '.'
         && d != ','
     {
-        return Err(format!(
-            "calc.decimal_separator must be \".\" or \",\", not {d:?}"
-        ));
+        anyhow::bail!("calc.decimal_separator must be \".\" or \",\", not {d:?}");
     }
     if let Some(g) = group
         && (g.is_alphanumeric() || RESERVED.contains(&g))
     {
-        return Err(format!(
-            "calc.thousands_separator {g:?} is a digit, letter or operator"
-        ));
+        anyhow::bail!("calc.thousands_separator {g:?} is a digit, letter or operator");
     }
     if let (Some(d), Some(g)) = (decimal, group)
         && d == g
     {
-        return Err(format!(
-            "calc.decimal_separator and calc.thousands_separator are both {d:?}"
-        ));
+        anyhow::bail!("calc.decimal_separator and calc.thousands_separator are both {d:?}");
     }
     Ok(())
 }

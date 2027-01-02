@@ -125,7 +125,7 @@ pub fn run(spec: WindowSpec, mut content: Content, startup_started: Instant) -> 
         early,
     } = open_window_and_gpu(&spec)?;
     let fonts = fonts.recv().unwrap_or_else(|_| Fonts {
-        theme: Err("the font loader panicked".into()),
+        theme: Err(anyhow!("the font loader panicked")),
         fallbacks: Vec::new(),
     });
     let icons = icons
@@ -361,8 +361,7 @@ impl<'a> Window<'a> {
         let face = fonts
             .theme
             .and_then(|font| {
-                ui.register_font(family, font.clone())
-                    .map_err(|e| e.to_string())?;
+                ui.register_font(family, font.clone())?;
                 Ok(font)
             })
             .unwrap_or_else(|e| {

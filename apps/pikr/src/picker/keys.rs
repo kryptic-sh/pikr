@@ -196,9 +196,9 @@ fn normal_key(state: &mut PickerState, key: &Key, mods: Modifiers) -> Option<Act
 fn normal_or_visual_key(state: &mut PickerState, key: &Key, mods: Modifiers) -> Option<Action> {
     if let Key::Character(s) = key {
         let c = s.chars().next()?;
-        if c.is_ascii_digit() {
-            if c != '0' || state.count.is_some() {
-                state.push_count_digit(c.to_digit(10).unwrap());
+        if let Some(d) = c.to_digit(10) {
+            if d != 0 || state.count.is_some() {
+                state.push_count_digit(d);
             }
             return None;
         }
@@ -256,12 +256,13 @@ mod tests {
     }
 
     fn make_state() -> PickerState {
-        let mut s = PickerState::new();
-        // `PickerState::new()` defaults to Insert (so the user can type on
+        // `PickerState::default()` defaults to Insert (so the user can type on
         // launch). The Normal-mode keymap tests below expect Normal — reset
         // here so they keep exercising the same dispatch path.
-        s.vim_mode = VimMode::Normal;
-        s
+        PickerState {
+            vim_mode: VimMode::Normal,
+            ..PickerState::default()
+        }
     }
 
     #[test]
