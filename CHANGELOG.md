@@ -8,6 +8,15 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.12.1] - 2027-01-03
+
+### Changed
+
+- pikr builds on crcbl 0.23.0 (from 0.22.0) across `crcbl-app`, `crcbl-frame`,
+  `crcbl-hal`, `crcbl-image`, `crcbl-shell`, and `crcbl-ui`, and updates
+  `anyhow` to `1.0.107` (from `1.0.106`) in the lockfiles. pikr's behaviour is
+  unchanged.
+
 ## [0.12.0] - 2027-01-02
 
 ### Breaking
@@ -1747,7 +1756,8 @@ and this project adheres to
 - Verbose frame-callback / redraw-tick `log::debug!` traces in the winit fork —
   they were diagnostic for the Epic 4 hang, no longer load-bearing.
 
-[Unreleased]: https://github.com/kryptic-sh/pikr/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/kryptic-sh/pikr/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/kryptic-sh/pikr/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/kryptic-sh/pikr/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/kryptic-sh/pikr/compare/v0.10.5...v0.11.0
 [0.10.5]: https://github.com/kryptic-sh/pikr/compare/v0.10.4...v0.10.5
