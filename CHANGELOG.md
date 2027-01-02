@@ -10,6 +10,8 @@ and this project adheres to
 
 ### Breaking
 
+- The `--mode` flag is now `--vim-mode` (with no alias; passing `--mode` exits
+  2).
 - `scripts/test-startup-readiness.sh` now reads `PIKR_WTYPE_BIN` and
   `PIKR_TIMEOUT_BIN` instead of `WTYPE_BIN` and `TIMEOUT_BIN`, and exits 2 if
   either old variable is set.

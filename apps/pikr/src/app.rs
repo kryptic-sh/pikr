@@ -137,7 +137,7 @@ fn build_app_state(
     calc_separators: modes::calc::Separators,
 ) -> AppState {
     let mut picker = PickerState::new();
-    picker.vim_mode = cli.mode;
+    picker.vim_mode = cli.vim_mode;
 
     // --filter / --prefill / --query / --input-text: pre-fill the query and
     // position the cursor at the end before the first rerank.

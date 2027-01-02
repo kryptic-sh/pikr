@@ -54,8 +54,8 @@ pub struct Cli {
     /// Vim mode to start in. Defaults to `insert` so the user can begin
     /// typing a query immediately on launch. Values derive from `VimMode`
     /// so new variants are exposed automatically.
-    #[arg(long = "mode", value_enum, default_value_t = VimMode::Insert)]
-    pub mode: VimMode,
+    #[arg(long = "vim-mode", value_enum, default_value_t = VimMode::Insert)]
+    pub vim_mode: VimMode,
 
     /// Password prompt: the input is masked with ● (U+25CF) per character,
     /// no list is shown and nothing is filtered, and Enter prints the typed
@@ -253,6 +253,27 @@ mod tests {
         let mut full = vec!["pikr"];
         full.extend_from_slice(args);
         Cli::try_parse_from(full).and_then(Cli::validate)
+    }
+
+    // ── --vim-mode ────────────────────────────────────────────────────────
+
+    #[test]
+    fn vim_mode_flag_sets_initial_mode() {
+        let cli = parse(&["--vim-mode", "normal"]);
+        assert_eq!(cli.vim_mode, VimMode::Normal);
+    }
+
+    #[test]
+    fn vim_mode_defaults_to_insert() {
+        let cli = parse(&[]);
+        assert_eq!(cli.vim_mode, VimMode::Insert);
+    }
+
+    #[test]
+    fn old_mode_flag_is_refused() {
+        let err = try_parse(&["--mode", "normal"]).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::UnknownArgument);
+        assert_eq!(err.exit_code(), 2);
     }
 
     // ── --password / -P ───────────────────────────────────────────────────

@@ -25,6 +25,7 @@ fn prints_help() {
     let stdout = String::from_utf8(out.stdout).unwrap();
     assert!(stdout.contains("--show"));
     assert!(stdout.contains("--dmenu"));
+    assert!(stdout.contains("--vim-mode"));
 }
 
 /// pikr with no display server to reach: neither `WAYLAND_DISPLAY` nor
