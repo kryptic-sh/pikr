@@ -1,5 +1,9 @@
 //! Terminal-emulator resolution, `$PATH` probing, and ssh argv construction.
 
+use super::super::executable::{
+    self,
+    EmptyPath,
+};
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -180,7 +184,7 @@ fn is_tool_installed(name: &str) -> bool {
     if name.contains('/') || name.contains('\\') {
         // Path-like `$TERMINAL` value ("/usr/bin/alacritty"): probe the
         // path directly, not via PATH joins.
-        return is_executable_file(Path::new(name));
+        return executable::is_runnable_file(Path::new(name));
     }
     let Some(path) = std::env::var_os("PATH") else {
         return false;
@@ -190,58 +194,7 @@ fn is_tool_installed(name: &str) -> bool {
 
 /// Pure probe over an explicit PATH string — testable without env mutation.
 fn probe_in_path(path_var: &std::ffi::OsStr, name: &str) -> bool {
-    std::env::split_paths(path_var).any(|dir| {
-        candidate_names(name).iter().any(|candidate| {
-            let path = dir.join(candidate);
-            is_executable_file(&path)
-        })
-    })
-}
-
-/// Names to try for a probe: the name as given, plus (Windows) the name
-/// with each PATHEXT extension appended — mirroring what `Command::new`
-/// resolves at spawn time, so `$TERMINAL=pwsh` finds `pwsh.exe`.
-fn candidate_names(name: &str) -> Vec<String> {
-    #[cfg(windows)]
-    {
-        let pathext =
-            std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
-        let mut names = vec![name.to_string()];
-        for ext in pathext.split(';').filter(|e| !e.is_empty()) {
-            names.push(format!("{name}{ext}"));
-        }
-        names
-    }
-    #[cfg(not(windows))]
-    {
-        vec![name.to_string()]
-    }
-}
-
-/// Executable predicate: Unix checks the executable bit; Windows accepts
-/// any file (PATHEXT extension resolution happens in `candidate_names`
-/// and again at spawn time).
-fn is_executable(path: &Path, meta: &std::fs::Metadata) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = path;
-        meta.permissions().mode() & 0o111 != 0
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = (path, meta);
-        true
-    }
-}
-
-/// A regular file that is executable — shared probe used by the
-/// path-like `$TERMINAL` branch of `is_tool_installed` and by every
-/// `probe_in_path` candidate.
-fn is_executable_file(path: &Path) -> bool {
-    std::fs::metadata(path)
-        .map(|m| m.is_file() && is_executable(path, &m))
-        .unwrap_or(false)
+    executable::probe_in_path(path_var, name, EmptyPath::Keep)
 }
 
 #[cfg(test)]

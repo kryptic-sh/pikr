@@ -14,6 +14,7 @@ pub mod dmenu;
 // drun: XDG `.desktop` launcher on Unix; `shell:AppsFolder` on Windows.
 pub mod drun;
 pub mod emoji;
+mod executable;
 mod execute;
 // run walks $PATH (Unix: executable-bit filter; Windows: PATHEXT extension
 // filter). Cross-platform; internals are cfg-gated per OS.

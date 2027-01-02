@@ -176,18 +176,17 @@ impl ShowIf {
 /// Whether `TryExec`'s `program` is installed: an executable file at an
 /// absolute path, or in a directory of `path` otherwise.
 fn installed(program: &str, path: Option<&OsStr>) -> bool {
-    let executable = |file: &Path| {
-        std::fs::metadata(file)
-            .is_ok_and(|m| m.is_file() && crate::modes::run::is_executable(file, &m))
-    };
-    let program = Path::new(program);
-    if program.is_absolute() {
-        return executable(program);
+    let program_path = Path::new(program);
+    if program_path.is_absolute() {
+        return crate::modes::executable::is_runnable_file(program_path);
     }
-    path.into_iter()
-        .flat_map(std::env::split_paths)
-        .filter(|dir| !dir.as_os_str().is_empty())
-        .any(|dir| executable(&dir.join(program)))
+    path.is_some_and(|p| {
+        crate::modes::executable::probe_in_path(
+            p,
+            program,
+            crate::modes::executable::EmptyPath::Skip,
+        )
+    })
 }
 
 /// The launchable entries among the `.desktop` files at `paths`, sorted

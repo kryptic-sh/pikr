@@ -13,13 +13,16 @@
 //! (on Windows `Command::new` only tries `.exe`, so `foo.cmd` listed as `foo`
 //! would not run at all).
 
+use super::executable::{
+    self,
+    EmptyPath,
+};
 use super::{
     Entry,
     Mode,
 };
 use anyhow::Result;
 use std::collections::BTreeMap;
-use std::fs::Metadata;
 use std::path::Path;
 
 #[derive(Default)]
@@ -39,61 +42,18 @@ fn entries(names: BTreeMap<String, String>) -> Vec<Entry> {
         .collect()
 }
 
-// ── per-OS executable predicate ───────────────────────────────────────────────
-
-#[cfg(unix)]
-pub(crate) fn is_executable(_path: &Path, metadata: &Metadata) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    metadata.permissions().mode() & 0o111 != 0
-}
-
-#[cfg(windows)]
-const DEFAULT_PATHEXT: &str = ".COM;.EXE;.BAT;.CMD";
-
-#[cfg(windows)]
-pub(crate) fn is_executable(path: &Path, _metadata: &Metadata) -> bool {
-    // PATHEXT-aware. Default to the canonical Windows extension set when the
-    // env var is missing (some shells strip it).
-    let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| DEFAULT_PATHEXT.to_string());
-    is_executable_with_pathext(path, &pathext)
-}
-
-/// Pure helper extracted from `is_executable` so tests can probe matching
-/// behavior without mutating the global `PATHEXT` env var (which `forbid(
-/// unsafe_code)` blocks in test builds).
-#[cfg(windows)]
-fn is_executable_with_pathext(path: &Path, pathext: &str) -> bool {
-    pathext_rank(path, pathext).is_some()
-}
-
-/// Where `path`'s extension sits in `pathext`, or `None` when it is not
-/// there. Between two files of one name in one directory, the lower rank is
-/// the one a shell runs.
-#[cfg(windows)]
-fn pathext_rank(path: &Path, pathext: &str) -> Option<usize> {
-    let ext = path.extension()?.to_str()?;
-    pathext
-        .split(';')
-        .map(|p| p.trim_start_matches('.'))
-        .position(|p| p.eq_ignore_ascii_case(ext))
-}
+// ── per-OS shell preference ──────────────────────────────────────────────────
 
 /// Which of two same-named executables in one directory a shell picks:
 /// `PATHEXT` order on Windows. Elsewhere a directory cannot hold two.
 #[cfg(windows)]
 fn shell_preference(path: &Path) -> usize {
-    let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| DEFAULT_PATHEXT.to_string());
-    pathext_rank(path, &pathext).unwrap_or(usize::MAX)
+    executable::pathext_rank(path, &executable::pathext()).unwrap_or(usize::MAX)
 }
 
 #[cfg(not(windows))]
 fn shell_preference(_path: &Path) -> usize {
     0
-}
-
-#[cfg(not(any(unix, windows)))]
-pub(crate) fn is_executable(_path: &Path, _metadata: &Metadata) -> bool {
-    false
 }
 
 // ── label helper ──────────────────────────────────────────────────────────────
@@ -122,10 +82,7 @@ fn scan_path() -> BTreeMap<String, String> {
     let Some(path) = std::env::var_os("PATH") else {
         return names;
     };
-    for dir in std::env::split_paths(&path) {
-        if dir.as_os_str().is_empty() {
-            continue;
-        }
+    for dir in executable::path_dirs(&path, EmptyPath::Skip) {
         scan_dir(&dir, &mut names);
     }
     names
@@ -168,7 +125,7 @@ fn scan_dir(dir: &Path, names: &mut BTreeMap<String, String>) {
         } else {
             continue;
         };
-        if !is_executable(&entry_path, &meta) {
+        if !executable::is_executable(&entry_path, &meta) {
             continue;
         }
         // A path that isn't UTF-8 can't be a `Payload::Exec` program.
@@ -297,53 +254,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(unix)]
-    fn is_executable_unix_bit() {
-        use std::os::unix::fs::PermissionsExt;
-
-        let dir = tempfile::tempdir().expect("tempdir");
-        let exec_path = dir.path().join("my_exec");
-        let non_exec_path = dir.path().join("not_exec");
-
-        std::fs::write(&exec_path, b"#!/bin/sh").unwrap();
-        std::fs::write(&non_exec_path, b"data").unwrap();
-
-        // chmod +x the first file only
-        let mut perms = std::fs::metadata(&exec_path).unwrap().permissions();
-        perms.set_mode(0o755);
-        std::fs::set_permissions(&exec_path, perms).unwrap();
-
-        let mut perms2 = std::fs::metadata(&non_exec_path).unwrap().permissions();
-        perms2.set_mode(0o644);
-        std::fs::set_permissions(&non_exec_path, perms2).unwrap();
-
-        let exec_metadata = std::fs::metadata(&exec_path).unwrap();
-        let non_exec_metadata = std::fs::metadata(&non_exec_path).unwrap();
-        assert!(
-            is_executable(&exec_path, &exec_metadata),
-            "chmod +x file must be considered executable"
-        );
-        assert!(
-            !is_executable(&non_exec_path, &non_exec_metadata),
-            "mode 0o644 file must not be considered executable"
-        );
-    }
-
-    #[test]
-    #[cfg(windows)]
-    fn is_executable_windows_pathext() {
-        let pathext = ".COM;.EXE;.BAT;.CMD";
-        assert!(
-            is_executable_with_pathext(Path::new("some_tool.exe"), pathext),
-            ".exe must match PATHEXT"
-        );
-        assert!(
-            !is_executable_with_pathext(Path::new("readme.txt"), pathext),
-            ".txt must not match PATHEXT"
-        );
-    }
-
-    #[test]
     #[cfg(windows)]
     fn a_name_in_one_directory_takes_the_pathext_order() {
         // Whatever order the directory lists them in, `.exe` comes before
@@ -356,36 +266,9 @@ mod tests {
         let program = Path::new(&names["tool"]);
         assert_eq!(program.extension().and_then(|e| e.to_str()), Some("exe"));
         assert_eq!(
-            pathext_rank(Path::new("tool.cmd"), DEFAULT_PATHEXT),
+            executable::pathext_rank(Path::new("tool.cmd"), executable::DEFAULT_PATHEXT),
             Some(3)
         );
-    }
-
-    #[test]
-    #[cfg(windows)]
-    fn pathext_case_insensitive() {
-        let pathext = ".COM;.EXE;.BAT;.CMD";
-        assert!(
-            is_executable_with_pathext(Path::new("tool.EXE"), pathext),
-            ".EXE (upper) must match"
-        );
-        assert!(
-            is_executable_with_pathext(Path::new("tool.exe"), pathext),
-            ".exe (lower) must match"
-        );
-    }
-
-    #[test]
-    #[cfg(windows)]
-    fn pathext_default_matches_common_extensions() {
-        // Probe the canonical default set the runtime falls back to when
-        // PATHEXT is unset. Avoids mutating the live env (forbidden by
-        // `#![forbid(unsafe_code)]`).
-        let pathext = DEFAULT_PATHEXT;
-        assert!(is_executable_with_pathext(Path::new("thing.exe"), pathext));
-        assert!(is_executable_with_pathext(Path::new("thing.cmd"), pathext));
-        assert!(is_executable_with_pathext(Path::new("thing.bat"), pathext));
-        assert!(!is_executable_with_pathext(Path::new("thing.dll"), pathext));
     }
 
     #[test]
