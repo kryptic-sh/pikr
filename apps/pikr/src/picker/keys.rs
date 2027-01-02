@@ -2,6 +2,7 @@
 
 use super::input::{
     Key,
+    Modifiers,
     NamedKey,
 };
 
@@ -65,23 +66,18 @@ pub enum Action {
 ///
 /// Returns `None` for unhandled keys. Count prefix digits in Normal mode are
 /// accumulated on `state` before a motion is returned.
-pub fn key_to_action(
-    state: &mut PickerState,
-    key: &Key,
-    ctrl: bool,
-    shift: bool,
-) -> Option<Action> {
+pub fn key_to_action(state: &mut PickerState, key: &Key, mods: Modifiers) -> Option<Action> {
     match state.vim_mode {
-        VimMode::Visual => visual_key(state, key, ctrl),
-        VimMode::Insert => insert_key(key, ctrl, shift),
-        VimMode::Normal => normal_key(state, key, ctrl),
+        VimMode::Visual => visual_key(state, key, mods),
+        VimMode::Insert => insert_key(key, mods),
+        VimMode::Normal => normal_key(state, key, mods),
     }
 }
 
 /// Visual mode shares the Normal motion vocabulary (j/k/G/gg/arrows/
 /// pgup/pgdn/Home/End) — `v` extends the range instead of starting a
 /// new one. Escape collapses back to Normal.
-fn visual_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Option<Action> {
+fn visual_key(state: &mut PickerState, key: &Key, mods: Modifiers) -> Option<Action> {
     match key {
         Key::Named(NamedKey::Escape) => {
             state.count = None;
@@ -91,15 +87,15 @@ fn visual_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Option<Action> 
         // semantics: same trigger toggles the mode off). The first arm
         // matches "v" regardless of modifier, so `<C-v>` is covered too.
         Key::Character(s) if s.as_str() == "v" || s.as_str() == "V" => Some(Action::EnterNormal),
-        _ => normal_or_visual_key(state, key, ctrl),
+        _ => normal_or_visual_key(state, key, mods),
     }
 }
 
-fn insert_key(key: &Key, ctrl: bool, shift: bool) -> Option<Action> {
+fn insert_key(key: &Key, mods: Modifiers) -> Option<Action> {
     match key {
         Key::Named(NamedKey::Escape) => Some(Action::EnterNormal),
         Key::Named(NamedKey::Enter) => {
-            if shift {
+            if mods.shift {
                 Some(Action::AcceptCustom)
             } else {
                 Some(Action::Accept)
@@ -107,7 +103,7 @@ fn insert_key(key: &Key, ctrl: bool, shift: bool) -> Option<Action> {
         }
         Key::Named(NamedKey::Backspace) => Some(Action::Backspace),
         Key::Named(NamedKey::Delete) => Some(Action::DeleteForward),
-        Key::Named(NamedKey::Insert) if shift => Some(Action::Paste),
+        Key::Named(NamedKey::Insert) if mods.shift => Some(Action::Paste),
         // Space arrives as Key::Character(" ") per keyboard-types spec.
         // Handled by the Key::Character arm below (InsertChar(' ')).
         // Caret navigation inside the query text.
@@ -126,7 +122,7 @@ fn insert_key(key: &Key, ctrl: bool, shift: bool) -> Option<Action> {
         Key::Character(s) => {
             let c = s.chars().next()?;
             // Readline-style Ctrl-shortcuts on the query bar.
-            if ctrl {
+            if mods.ctrl {
                 return match c {
                     'a' => Some(Action::CursorHome),
                     'e' => Some(Action::CursorEnd),
@@ -150,7 +146,7 @@ fn insert_key(key: &Key, ctrl: bool, shift: bool) -> Option<Action> {
     }
 }
 
-fn normal_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Option<Action> {
+fn normal_key(state: &mut PickerState, key: &Key, mods: Modifiers) -> Option<Action> {
     match key {
         Key::Named(NamedKey::Escape) => {
             state.count = None;
@@ -189,7 +185,7 @@ fn normal_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Option<Action> 
             state.count = None;
             Some(Action::InsertStart)
         }
-        _ => normal_or_visual_key(state, key, ctrl),
+        _ => normal_or_visual_key(state, key, mods),
     }
 }
 
@@ -197,7 +193,7 @@ fn normal_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Option<Action> 
 /// vocabulary (j/k/G/gg/arrows/count prefix); the mode-specific arms
 /// (Escape, `v`-to-start, `v`-to-end) are handled in `normal_key` and
 /// `visual_key`.
-fn normal_or_visual_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Option<Action> {
+fn normal_or_visual_key(state: &mut PickerState, key: &Key, mods: Modifiers) -> Option<Action> {
     if let Key::Character(s) = key {
         let c = s.chars().next()?;
         if c.is_ascii_digit() {
@@ -227,8 +223,8 @@ fn normal_or_visual_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Optio
             'v' | 'V' => Some(Action::EnterVisual),
             '/' => Some(Action::StartSearch),
             ':' => Some(Action::StartEx),
-            'd' if ctrl => Some(Action::PageDown),
-            'u' if ctrl => Some(Action::PageUp),
+            'd' if mods.ctrl => Some(Action::PageDown),
+            'u' if mods.ctrl => Some(Action::PageUp),
             _ => None,
         },
         _ => return None,
@@ -240,6 +236,24 @@ fn normal_or_visual_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Optio
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn none() -> Modifiers {
+        Modifiers::default()
+    }
+
+    fn ctrl() -> Modifiers {
+        Modifiers {
+            ctrl: true,
+            ..Modifiers::default()
+        }
+    }
+
+    fn shift() -> Modifiers {
+        Modifiers {
+            shift: true,
+            ..Modifiers::default()
+        }
+    }
 
     fn make_state() -> PickerState {
         let mut s = PickerState::new();
@@ -254,7 +268,7 @@ mod tests {
     fn insert_mode_char() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let a = key_to_action(&mut s, &Key::Character("a".into()), false, false);
+        let a = key_to_action(&mut s, &Key::Character("a".into()), none());
         assert_eq!(a, Some(Action::InsertChar('a')));
     }
 
@@ -262,9 +276,9 @@ mod tests {
     fn insert_left_right_arrow_move_caret() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let left = key_to_action(&mut s, &Key::Named(NamedKey::ArrowLeft), false, false);
+        let left = key_to_action(&mut s, &Key::Named(NamedKey::ArrowLeft), none());
         assert_eq!(left, Some(Action::CursorLeft));
-        let right = key_to_action(&mut s, &Key::Named(NamedKey::ArrowRight), false, false);
+        let right = key_to_action(&mut s, &Key::Named(NamedKey::ArrowRight), none());
         assert_eq!(right, Some(Action::CursorRight));
     }
 
@@ -272,9 +286,9 @@ mod tests {
     fn insert_home_end_caret() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let home = key_to_action(&mut s, &Key::Named(NamedKey::Home), false, false);
+        let home = key_to_action(&mut s, &Key::Named(NamedKey::Home), none());
         assert_eq!(home, Some(Action::CursorHome));
-        let end = key_to_action(&mut s, &Key::Named(NamedKey::End), false, false);
+        let end = key_to_action(&mut s, &Key::Named(NamedKey::End), none());
         assert_eq!(end, Some(Action::CursorEnd));
     }
 
@@ -282,9 +296,9 @@ mod tests {
     fn insert_ctrl_a_e_caret() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let ca = key_to_action(&mut s, &Key::Character("a".into()), true, false);
+        let ca = key_to_action(&mut s, &Key::Character("a".into()), ctrl());
         assert_eq!(ca, Some(Action::CursorHome));
-        let ce = key_to_action(&mut s, &Key::Character("e".into()), true, false);
+        let ce = key_to_action(&mut s, &Key::Character("e".into()), ctrl());
         assert_eq!(ce, Some(Action::CursorEnd));
     }
 
@@ -292,7 +306,7 @@ mod tests {
     fn insert_ctrl_w_deletes_word() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let cw = key_to_action(&mut s, &Key::Character("w".into()), true, false);
+        let cw = key_to_action(&mut s, &Key::Character("w".into()), ctrl());
         assert_eq!(cw, Some(Action::DeleteWordBack));
     }
 
@@ -300,7 +314,7 @@ mod tests {
     fn insert_ctrl_u_deletes_to_line_start() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let cu = key_to_action(&mut s, &Key::Character("u".into()), true, false);
+        let cu = key_to_action(&mut s, &Key::Character("u".into()), ctrl());
         assert_eq!(cu, Some(Action::DeleteToLineStart));
     }
 
@@ -308,7 +322,7 @@ mod tests {
     fn insert_ctrl_p_recalls_history_prev() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let cp = key_to_action(&mut s, &Key::Character("p".into()), true, false);
+        let cp = key_to_action(&mut s, &Key::Character("p".into()), ctrl());
         assert_eq!(cp, Some(Action::HistoryPrev));
     }
 
@@ -316,7 +330,7 @@ mod tests {
     fn insert_ctrl_n_recalls_history_next() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let cn = key_to_action(&mut s, &Key::Character("n".into()), true, false);
+        let cn = key_to_action(&mut s, &Key::Character("n".into()), ctrl());
         assert_eq!(cn, Some(Action::HistoryNext));
     }
 
@@ -324,7 +338,7 @@ mod tests {
     fn insert_delete_key_forward() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let d = key_to_action(&mut s, &Key::Named(NamedKey::Delete), false, false);
+        let d = key_to_action(&mut s, &Key::Named(NamedKey::Delete), none());
         assert_eq!(d, Some(Action::DeleteForward));
     }
 
@@ -332,16 +346,16 @@ mod tests {
     fn insert_mode_escape_exits() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let a = key_to_action(&mut s, &Key::Named(NamedKey::Escape), false, false);
+        let a = key_to_action(&mut s, &Key::Named(NamedKey::Escape), none());
         assert_eq!(a, Some(Action::EnterNormal));
     }
 
     #[test]
     fn normal_j_k() {
         let mut s = make_state();
-        let down = key_to_action(&mut s, &Key::Character("j".into()), false, false);
+        let down = key_to_action(&mut s, &Key::Character("j".into()), none());
         assert_eq!(down, Some(Action::MoveDown(1)));
-        let up = key_to_action(&mut s, &Key::Character("k".into()), false, false);
+        let up = key_to_action(&mut s, &Key::Character("k".into()), none());
         assert_eq!(up, Some(Action::MoveUp(1)));
     }
 
@@ -349,11 +363,11 @@ mod tests {
     fn count_prefix_5j() {
         let mut s = make_state();
         // Press '5' — accumulates count, no action.
-        let a1 = key_to_action(&mut s, &Key::Character("5".into()), false, false);
+        let a1 = key_to_action(&mut s, &Key::Character("5".into()), none());
         assert_eq!(a1, None);
         assert_eq!(s.count, Some(5));
         // Press 'j' — consume count → MoveDown(5).
-        let a2 = key_to_action(&mut s, &Key::Character("j".into()), false, false);
+        let a2 = key_to_action(&mut s, &Key::Character("j".into()), none());
         assert_eq!(a2, Some(Action::MoveDown(5)));
         assert_eq!(s.count, None);
     }
@@ -361,15 +375,15 @@ mod tests {
     #[test]
     fn normal_arrow_keys() {
         let mut s = make_state();
-        let down = key_to_action(&mut s, &Key::Named(NamedKey::ArrowDown), false, false);
+        let down = key_to_action(&mut s, &Key::Named(NamedKey::ArrowDown), none());
         assert_eq!(down, Some(Action::MoveDown(1)));
-        let up = key_to_action(&mut s, &Key::Named(NamedKey::ArrowUp), false, false);
+        let up = key_to_action(&mut s, &Key::Named(NamedKey::ArrowUp), none());
         assert_eq!(up, Some(Action::MoveUp(1)));
-        let pgdn = key_to_action(&mut s, &Key::Named(NamedKey::PageDown), false, false);
+        let pgdn = key_to_action(&mut s, &Key::Named(NamedKey::PageDown), none());
         assert_eq!(pgdn, Some(Action::PageDown));
-        let home = key_to_action(&mut s, &Key::Named(NamedKey::Home), false, false);
+        let home = key_to_action(&mut s, &Key::Named(NamedKey::Home), none());
         assert_eq!(home, Some(Action::Top));
-        let end = key_to_action(&mut s, &Key::Named(NamedKey::End), false, false);
+        let end = key_to_action(&mut s, &Key::Named(NamedKey::End), none());
         assert_eq!(end, Some(Action::Bottom));
     }
 
@@ -378,7 +392,7 @@ mod tests {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
         // keyboard-types 0.8.3: Space is Key::Character(" "), not NamedKey
-        let a = key_to_action(&mut s, &Key::Character(" ".into()), false, false);
+        let a = key_to_action(&mut s, &Key::Character(" ".into()), none());
         assert_eq!(a, Some(Action::InsertChar(' ')));
     }
 
@@ -386,39 +400,39 @@ mod tests {
     fn insert_arrow_keys() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let down = key_to_action(&mut s, &Key::Named(NamedKey::ArrowDown), false, false);
+        let down = key_to_action(&mut s, &Key::Named(NamedKey::ArrowDown), none());
         assert_eq!(down, Some(Action::MoveDown(1)));
-        let up = key_to_action(&mut s, &Key::Named(NamedKey::ArrowUp), false, false);
+        let up = key_to_action(&mut s, &Key::Named(NamedKey::ArrowUp), none());
         assert_eq!(up, Some(Action::MoveUp(1)));
-        let pgup = key_to_action(&mut s, &Key::Named(NamedKey::PageUp), false, false);
+        let pgup = key_to_action(&mut s, &Key::Named(NamedKey::PageUp), none());
         assert_eq!(pgup, Some(Action::PageUp));
     }
 
     #[test]
     fn normal_g_is_bottom() {
         let mut s = make_state();
-        let a = key_to_action(&mut s, &Key::Character("G".into()), false, false);
+        let a = key_to_action(&mut s, &Key::Character("G".into()), none());
         assert_eq!(a, Some(Action::Bottom));
     }
 
     #[test]
     fn normal_enter_accepts() {
         let mut s = make_state();
-        let a = key_to_action(&mut s, &Key::Named(NamedKey::Enter), false, false);
+        let a = key_to_action(&mut s, &Key::Named(NamedKey::Enter), none());
         assert_eq!(a, Some(Action::Accept));
     }
 
     #[test]
     fn normal_v_enters_visual() {
         let mut s = make_state();
-        let a = key_to_action(&mut s, &Key::Character("v".into()), false, false);
+        let a = key_to_action(&mut s, &Key::Character("v".into()), none());
         assert_eq!(a, Some(Action::EnterVisual));
     }
 
     #[test]
     fn normal_caps_v_enters_visual() {
         let mut s = make_state();
-        let a = key_to_action(&mut s, &Key::Character("V".into()), false, false);
+        let a = key_to_action(&mut s, &Key::Character("V".into()), none());
         assert_eq!(a, Some(Action::EnterVisual));
     }
 
@@ -426,9 +440,9 @@ mod tests {
     fn visual_jk_moves_cursor() {
         let mut s = make_state();
         s.vim_mode = VimMode::Visual;
-        let down = key_to_action(&mut s, &Key::Character("j".into()), false, false);
+        let down = key_to_action(&mut s, &Key::Character("j".into()), none());
         assert_eq!(down, Some(Action::MoveDown(1)));
-        let up = key_to_action(&mut s, &Key::Character("k".into()), false, false);
+        let up = key_to_action(&mut s, &Key::Character("k".into()), none());
         assert_eq!(up, Some(Action::MoveUp(1)));
     }
 
@@ -436,7 +450,7 @@ mod tests {
     fn visual_v_toggles_back_to_normal() {
         let mut s = make_state();
         s.vim_mode = VimMode::Visual;
-        let a = key_to_action(&mut s, &Key::Character("v".into()), false, false);
+        let a = key_to_action(&mut s, &Key::Character("v".into()), none());
         assert_eq!(a, Some(Action::EnterNormal));
     }
 
@@ -444,7 +458,7 @@ mod tests {
     fn visual_escape_returns_to_normal() {
         let mut s = make_state();
         s.vim_mode = VimMode::Visual;
-        let a = key_to_action(&mut s, &Key::Named(NamedKey::Escape), false, false);
+        let a = key_to_action(&mut s, &Key::Named(NamedKey::Escape), none());
         assert_eq!(a, Some(Action::EnterNormal));
     }
 
@@ -455,18 +469,18 @@ mod tests {
     #[test]
     fn normal_h_l_move_caret() {
         let mut s = make_state();
-        let h = key_to_action(&mut s, &Key::Character("h".into()), false, false);
+        let h = key_to_action(&mut s, &Key::Character("h".into()), none());
         assert_eq!(h, Some(Action::CursorLeft));
-        let l = key_to_action(&mut s, &Key::Character("l".into()), false, false);
+        let l = key_to_action(&mut s, &Key::Character("l".into()), none());
         assert_eq!(l, Some(Action::CursorRight));
     }
 
     #[test]
     fn normal_left_right_arrows_move_caret() {
         let mut s = make_state();
-        let left = key_to_action(&mut s, &Key::Named(NamedKey::ArrowLeft), false, false);
+        let left = key_to_action(&mut s, &Key::Named(NamedKey::ArrowLeft), none());
         assert_eq!(left, Some(Action::CursorLeft));
-        let right = key_to_action(&mut s, &Key::Named(NamedKey::ArrowRight), false, false);
+        let right = key_to_action(&mut s, &Key::Named(NamedKey::ArrowRight), none());
         assert_eq!(right, Some(Action::CursorRight));
     }
 
@@ -474,7 +488,7 @@ mod tests {
     fn normal_a_appends() {
         let mut s = make_state();
         assert_eq!(
-            key_to_action(&mut s, &Key::Character("a".into()), false, false),
+            key_to_action(&mut s, &Key::Character("a".into()), none()),
             Some(Action::AppendAfter)
         );
     }
@@ -483,7 +497,7 @@ mod tests {
     fn normal_caps_a_appends_end() {
         let mut s = make_state();
         assert_eq!(
-            key_to_action(&mut s, &Key::Character("A".into()), false, false),
+            key_to_action(&mut s, &Key::Character("A".into()), none()),
             Some(Action::AppendEnd)
         );
     }
@@ -492,7 +506,7 @@ mod tests {
     fn normal_caps_i_inserts_start() {
         let mut s = make_state();
         assert_eq!(
-            key_to_action(&mut s, &Key::Character("I".into()), false, false),
+            key_to_action(&mut s, &Key::Character("I".into()), none()),
             Some(Action::InsertStart)
         );
     }
@@ -500,7 +514,7 @@ mod tests {
     #[test]
     fn normal_i_enters_insert() {
         let mut s = make_state();
-        let a = key_to_action(&mut s, &Key::Character("i".into()), false, false);
+        let a = key_to_action(&mut s, &Key::Character("i".into()), none());
         assert_eq!(a, Some(Action::EnterInsert));
     }
 
@@ -508,7 +522,7 @@ mod tests {
     fn insert_shift_enter_accept_custom() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let a = key_to_action(&mut s, &Key::Named(NamedKey::Enter), false, true);
+        let a = key_to_action(&mut s, &Key::Named(NamedKey::Enter), shift());
         assert_eq!(a, Some(Action::AcceptCustom));
     }
 
@@ -516,7 +530,7 @@ mod tests {
     fn insert_plain_enter_still_accept() {
         let mut s = make_state();
         s.vim_mode = VimMode::Insert;
-        let a = key_to_action(&mut s, &Key::Named(NamedKey::Enter), false, false);
+        let a = key_to_action(&mut s, &Key::Named(NamedKey::Enter), none());
         assert_eq!(a, Some(Action::Accept));
     }
 
@@ -525,17 +539,17 @@ mod tests {
         let mut s = make_state();
         s.vim_mode = VimMode::Visual;
         assert_eq!(
-            key_to_action(&mut s, &Key::Character("5".into()), false, false),
+            key_to_action(&mut s, &Key::Character("5".into()), none()),
             None
         );
         assert_eq!(s.count, Some(5));
         assert_eq!(
-            key_to_action(&mut s, &Key::Character("g".into()), false, false),
+            key_to_action(&mut s, &Key::Character("g".into()), none()),
             None
         );
         assert_eq!(s.count, Some(5));
         assert_eq!(
-            key_to_action(&mut s, &Key::Character("j".into()), false, false),
+            key_to_action(&mut s, &Key::Character("j".into()), none()),
             Some(Action::MoveDown(5))
         );
         assert_eq!(s.count, None);
@@ -545,11 +559,11 @@ mod tests {
     fn enter_keeps_count_prefix() {
         let mut s = make_state();
         assert_eq!(
-            key_to_action(&mut s, &Key::Character("5".into()), false, false),
+            key_to_action(&mut s, &Key::Character("5".into()), none()),
             None
         );
         assert_eq!(
-            key_to_action(&mut s, &Key::Named(NamedKey::Enter), false, false),
+            key_to_action(&mut s, &Key::Named(NamedKey::Enter), none()),
             Some(Action::Accept)
         );
         assert_eq!(s.count, Some(5));
@@ -559,17 +573,17 @@ mod tests {
     fn unbound_char_clears_count_prefix() {
         let mut s = make_state();
         assert_eq!(
-            key_to_action(&mut s, &Key::Character("5".into()), false, false),
+            key_to_action(&mut s, &Key::Character("5".into()), none()),
             None
         );
         assert_eq!(s.count, Some(5));
         assert_eq!(
-            key_to_action(&mut s, &Key::Character("x".into()), false, false),
+            key_to_action(&mut s, &Key::Character("x".into()), none()),
             None
         );
         assert_eq!(s.count, None);
         assert_eq!(
-            key_to_action(&mut s, &Key::Character("j".into()), false, false),
+            key_to_action(&mut s, &Key::Character("j".into()), none()),
             Some(Action::MoveDown(1))
         );
     }

@@ -14,10 +14,7 @@ use super::input::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeySpec {
     key: SpecKey,
-    ctrl: bool,
-    shift: bool,
-    alt: bool,
-    meta: bool,
+    mods: Modifiers,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,7 +33,7 @@ impl KeySpec {
 
     /// True when the spec names any modifier.
     pub fn has_modifiers(&self) -> bool {
-        self.ctrl || self.shift || self.alt || self.meta
+        self.mods != Modifiers::default()
     }
 
     /// True when `key` pressed with `mods` is this chord. Modifiers must match
@@ -45,11 +42,13 @@ impl KeySpec {
     /// [`KeySpec::shift_is_optional`]).
     pub fn matches(&self, key: &Key, mods: Modifiers) -> bool {
         let shift_ok = if self.shift_is_optional() {
-            mods.shift || !self.shift
+            mods.shift || !self.mods.shift
         } else {
-            mods.shift == self.shift
+            mods.shift == self.mods.shift
         };
-        if !shift_ok || (self.ctrl, self.alt, self.meta) != (mods.ctrl, mods.alt, mods.meta) {
+        if !shift_ok
+            || (self.mods.ctrl, self.mods.alt, self.mods.meta) != (mods.ctrl, mods.alt, mods.meta)
+        {
             return false;
         }
         match (&self.key, key) {
@@ -79,9 +78,10 @@ impl KeySpec {
     /// would depend on flag order rather than on the key.
     pub fn overlaps(&self, other: &KeySpec) -> bool {
         self.key == other.key
-            && (self.ctrl, self.alt, self.meta) == (other.ctrl, other.alt, other.meta)
+            && (self.mods.ctrl, self.mods.alt, self.mods.meta)
+                == (other.mods.ctrl, other.mods.alt, other.mods.meta)
             // An optional Shift matches the shifted press either spec accepts.
-            && (self.shift == other.shift || self.shift_is_optional())
+            && (self.mods.shift == other.mods.shift || self.shift_is_optional())
     }
 
     /// The built-in key a binding would take over, if any: bare Escape
@@ -89,13 +89,13 @@ impl KeySpec {
     /// Ctrl, Alt or Super (typing, and Normal-mode commands such as `g`).
     /// Shift alone doesn't help a character: `Shift+x` types `X`.
     fn shadowed_builtin(&self) -> Option<&'static str> {
-        if self.ctrl || self.alt || self.meta {
+        if self.mods.ctrl || self.mods.alt || self.mods.meta {
             return None;
         }
         match self.key {
             SpecKey::Char(c) if !c.is_control() => Some("typing into the query"),
-            SpecKey::Named(NamedKey::Escape) if !self.shift => Some("cancel"),
-            SpecKey::Named(NamedKey::Enter) if !self.shift => Some("accept"),
+            SpecKey::Named(NamedKey::Escape) if !self.mods.shift => Some("cancel"),
+            SpecKey::Named(NamedKey::Enter) if !self.mods.shift => Some("accept"),
             _ => None,
         }
     }
@@ -107,10 +107,7 @@ impl FromStr for KeySpec {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let mut spec = KeySpec {
             key: SpecKey::Char(' '),
-            ctrl: false,
-            shift: false,
-            alt: false,
-            meta: false,
+            mods: Modifiers::default(),
         };
 
         // Split on `+`, but let a trailing `+` be the key itself (`+`, `Ctrl++`).
@@ -131,10 +128,10 @@ impl FromStr for KeySpec {
                 return Err(format!("empty modifier in `{s}`"));
             }
             let flag = match m.to_ascii_lowercase().as_str() {
-                "ctrl" | "control" => &mut spec.ctrl,
-                "shift" => &mut spec.shift,
-                "alt" => &mut spec.alt,
-                "super" | "meta" | "mod4" => &mut spec.meta,
+                "ctrl" | "control" => &mut spec.mods.ctrl,
+                "shift" => &mut spec.mods.shift,
+                "alt" => &mut spec.mods.alt,
+                "super" | "meta" | "mod4" => &mut spec.mods.meta,
                 _ => return Err(format!("unknown modifier `{m}` in `{s}`")),
             };
             if std::mem::replace(flag, true) {
@@ -229,10 +226,10 @@ impl FromStr for KbCustom {
 impl fmt::Display for KeySpec {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (on, name) in [
-            (self.ctrl, "Ctrl+"),
-            (self.shift, "Shift+"),
-            (self.alt, "Alt+"),
-            (self.meta, "Super+"),
+            (self.mods.ctrl, "Ctrl+"),
+            (self.mods.shift, "Shift+"),
+            (self.mods.alt, "Alt+"),
+            (self.mods.meta, "Super+"),
         ] {
             if on {
                 f.write_str(name)?;

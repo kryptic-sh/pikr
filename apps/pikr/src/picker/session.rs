@@ -282,7 +282,7 @@ impl Session {
             mods,
             caret,
         )
-        .or_else(|| key_to_action(&mut self.app.picker, key, mods.ctrl, mods.shift));
+        .or_else(|| key_to_action(&mut self.app.picker, key, mods));
         let Some(action) = action else {
             return Outcome::Continue;
         };
