@@ -27,6 +27,7 @@
 #![allow(unsafe_code)]
 
 use super::icons_windows;
+use crate::modes::com::ComApartment;
 use crate::modes::{
     Entry,
     Payload,
@@ -48,12 +49,7 @@ use std::sync::mpsc::{
     Receiver,
 };
 use std::thread::JoinHandle;
-use windows::Win32::System::Com::{
-    COINIT_APARTMENTTHREADED,
-    CoInitializeEx,
-    CoTaskMemFree,
-    CoUninitialize,
-};
+use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{
     BHID_EnumItems,
     FOLDERID_AppsFolder,
@@ -322,34 +318,6 @@ fn display_name(item: &IShellItem, kind: SIGDN) -> Option<String> {
     let name = unsafe { raw.to_string() }.ok();
     unsafe { CoTaskMemFree(Some(raw.0.cast_const().cast())) };
     name
-}
-
-/// A COM apartment joined for the current thread for as long as the guard
-/// lives. Declare it before any COM interface so those drop first.
-///
-/// Joins a single-threaded apartment, as `ShellExecuteExW`'s documentation
-/// asks for: some shell extensions it may load need STA. If the thread is
-/// already in a multithreaded apartment the join fails with
-/// `RPC_E_CHANGED_MODE`; the shell calls here still work there, so the guard
-/// just doesn't release it. Clipboard mode uses it too, on a thread of its
-/// own, since WinRT's `Clipboard` refuses activation from an MTA.
-pub(crate) struct ComApartment {
-    joined: bool,
-}
-
-impl ComApartment {
-    pub(crate) fn enter() -> Self {
-        let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-        Self { joined: hr.is_ok() }
-    }
-}
-
-impl Drop for ComApartment {
-    fn drop(&mut self) {
-        if self.joined {
-            unsafe { CoUninitialize() };
-        }
-    }
 }
 
 #[cfg(test)]

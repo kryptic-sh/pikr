@@ -35,7 +35,7 @@ pub use windows_impl::launch;
 pub use exec_line::parse_exec;
 
 #[cfg(windows)]
-pub(crate) use windows_impl::ComApartment;
+pub(super) use super::com::ComApartment;
 
 #[derive(Default)]
 pub struct Drun {
