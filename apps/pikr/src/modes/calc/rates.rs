@@ -375,17 +375,39 @@ fn fetch(url: &str) -> anyhow::Result<String> {
     Ok(body)
 }
 
-/// Writes `text` to a sibling of `path` and renames it into place, so a
-/// reader never sees half a file, even when pikr exits mid-write.
+/// Writes `text` to a fresh temporary sibling of `path` and renames it into
+/// place, so neither a reader nor another writer racing on the same path sees
+/// half a file, even when pikr exits mid-write.
 fn write_atomically(path: &Path, text: &str) -> anyhow::Result<()> {
-    if let Some(dir) = path.parent() {
+    use std::io::Write;
+    use std::sync::atomic::{
+        AtomicU64,
+        Ordering,
+    };
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+
+    if let Some(dir) = path.parent()
+        && !dir.as_os_str().is_empty()
+    {
         std::fs::create_dir_all(dir)?;
     }
-    let mut partial = path.as_os_str().to_owned();
-    partial.push(".partial");
-    let partial = PathBuf::from(partial);
-    std::fs::write(&partial, text)?;
-    std::fs::rename(&partial, path)?;
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(format!(
+        ".{}.{}.tmp",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let tmp = PathBuf::from(tmp);
+    let written = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .and_then(|mut file| file.write_all(text.as_bytes()))
+        .and_then(|()| std::fs::rename(&tmp, path));
+    if let Err(err) = written {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(err.into());
+    }
     Ok(())
 }
 
@@ -583,6 +605,100 @@ pub mod tests {
         let at = |secs: u64| UNIX_EPOCH + Duration::from_secs(secs);
         assert!(!read.is_stale(ECB_MAX_AGE, at(1_000 + ECB_MAX_AGE.as_secs())));
         assert!(read.is_stale(ECB_MAX_AGE, at(1_001 + ECB_MAX_AGE.as_secs())));
+    }
+
+    #[test]
+    fn concurrent_writes_never_expose_a_torn_cache_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(Source::Ecb.cache_name());
+        let payloads: Vec<String> = (0..4u64)
+            .map(|w| {
+                let mut per_euro = HashMap::new();
+                per_euro.insert("USD".to_owned(), format!("1.{w:04}"));
+                let cache = Cache {
+                    fetched: 1_000 + w,
+                    date: format!("2026-11-{:02}-{}", 10 + w, "x".repeat(64 * 1024)),
+                    per_euro,
+                    ..Cache::default()
+                };
+                toml::to_string(&cache).unwrap()
+            })
+            .collect();
+        write_atomically(&path, &payloads[0]).unwrap();
+
+        std::thread::scope(|s| {
+            for payload in &payloads {
+                let path = &path;
+                s.spawn(move || {
+                    for _ in 0..25 {
+                        if cfg!(unix) {
+                            write_atomically(path, payload).unwrap();
+                        } else {
+                            // Windows refuses the rename while a reader has the
+                            // file open; that refresh is skipped, never torn.
+                            let _ = write_atomically(path, payload);
+                        }
+                    }
+                });
+            }
+            for _ in 0..4 {
+                let path = &path;
+                let payloads = &payloads;
+                s.spawn(move || {
+                    for _ in 0..100 {
+                        let text = if cfg!(unix) {
+                            std::fs::read_to_string(path).unwrap()
+                        } else {
+                            // A read can lose to a rename in progress on Windows;
+                            // only a successful read is checked for completeness.
+                            let Ok(text) = std::fs::read_to_string(path) else {
+                                continue;
+                            };
+                            text
+                        };
+                        assert!(
+                            payloads.contains(&text),
+                            "reader saw unexpected cache contents (len {})",
+                            text.len()
+                        );
+                        let cache: Cache =
+                            toml::from_str(&text).expect("every complete cache file must parse");
+                        let expected_rate = format!("1.{:04}", cache.fetched - 1_000);
+                        assert_eq!(
+                            cache.per_euro.get("USD").map(String::as_str),
+                            Some(expected_rate.as_str())
+                        );
+                    }
+                });
+            }
+        });
+
+        let entries: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(entries, [Source::Ecb.cache_name()]);
+    }
+
+    #[test]
+    fn write_atomically_leaves_no_temporary_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(Source::Ecb.cache_name());
+        write_atomically(&path, "fetched = 1\n").unwrap();
+        write_atomically(&path, "fetched = 2\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "fetched = 2\n");
+
+        // A directory in the way makes the rename fail.
+        let blocked = dir.path().join("blocked");
+        std::fs::create_dir(&blocked).unwrap();
+        write_atomically(&blocked, "fetched = 3\n").unwrap_err();
+
+        let mut names: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["blocked", Source::Ecb.cache_name()]);
     }
 
     #[test]
