@@ -29,6 +29,7 @@ use crate::picker::keys::{
     Action,
     key_to_action,
 };
+use crate::picker::recall::Recall;
 use crate::picker::state::VimMode;
 
 /// Rows a PageUp / PageDown moves the selection by.
@@ -59,11 +60,7 @@ pub struct Session {
     pub confirm: Option<ConfirmCard>,
     /// `--loading` text, shown in place of the list until the rows arrive.
     pub loading: Option<String>,
-    /// Index into the mode's query history while Ctrl-P / Ctrl-N recall is
-    /// active, `None` while typing live.
-    history_cursor: Option<usize>,
-    /// The live query, stashed on the first Ctrl-P so Ctrl-N can restore it.
-    history_draft: String,
+    recall: Recall,
     /// The query the match list was last ranked for.
     ranked_query: Option<String>,
     usage_dirty: bool,
@@ -86,8 +83,7 @@ impl Session {
             app,
             confirm: None,
             loading,
-            history_cursor: None,
-            history_draft: String::new(),
+            recall: Recall::default(),
             ranked_query: None,
             usage_dirty: false,
             history_dirty: false,
@@ -336,8 +332,7 @@ impl Session {
                 }
                 self.pending_redraws = Some(self.app.switch_mode(mode));
                 // The new mode starts with a clean recall state.
-                self.history_cursor = None;
-                self.history_draft.clear();
+                self.recall.reset();
                 self.ranked_query = Some(self.app.picker.query.clone());
             }
             // Backspace on an empty prompt dismisses it, as in readline and vim.
@@ -407,20 +402,20 @@ impl Session {
             Action::InsertChar(c) => {
                 // Any user-initiated edit exits history recall — the buffer
                 // is no longer a verbatim past query.
-                self.history_cursor = None;
+                self.recall.reset();
                 picker.insert_char(c);
             }
             Action::InsertText(text) => {
-                self.history_cursor = None;
+                self.recall.reset();
                 picker.insert_text(&text);
             }
             Action::Paste => return Outcome::Paste,
             Action::Backspace => {
-                self.history_cursor = None;
+                self.recall.reset();
                 picker.backspace();
             }
             Action::DeleteForward => {
-                self.history_cursor = None;
+                self.recall.reset();
                 picker.delete_forward();
             }
             Action::CursorLeft => picker.cursor_left(),
@@ -428,15 +423,19 @@ impl Session {
             Action::CursorHome => picker.cursor_home(),
             Action::CursorEnd => picker.cursor_end(),
             Action::DeleteWordBack => {
-                self.history_cursor = None;
+                self.recall.reset();
                 picker.delete_word_back();
             }
             Action::DeleteToLineStart => {
-                self.history_cursor = None;
+                self.recall.reset();
                 picker.delete_to_line_start();
             }
-            Action::HistoryPrev => self.history_prev(),
-            Action::HistoryNext => self.history_next(),
+            Action::HistoryPrev => self
+                .recall
+                .prev(self.app.cli_mode, &self.app.history, picker),
+            Action::HistoryNext => self
+                .recall
+                .next(self.app.cli_mode, &self.app.history, picker),
         }
         Outcome::Continue
     }
@@ -464,47 +463,6 @@ impl Session {
         Outcome::exit(payloads, 0)
     }
 
-    /// Ctrl-P: step back through this mode's query history, stashing the
-    /// live draft on the first step.
-    fn history_prev(&mut self) {
-        let cli_mode = self.app.cli_mode;
-        let total = self.app.history.len(cli_mode);
-        if total == 0 {
-            return;
-        }
-        let next_idx = match self.history_cursor {
-            None => {
-                self.history_draft = self.app.picker.query.clone();
-                0
-            }
-            Some(cur) => (cur + 1).min(total - 1),
-        };
-        if let Some(text) = self.app.history.get(cli_mode, next_idx).map(str::to_owned) {
-            self.history_cursor = Some(next_idx);
-            self.app.picker.set_query(text);
-        }
-    }
-
-    /// Ctrl-N: step forward through history, back to the live draft after the
-    /// most recent entry. Does nothing unless recall is active.
-    fn history_next(&mut self) {
-        match self.history_cursor {
-            None => {}
-            Some(0) => {
-                self.history_cursor = None;
-                let draft = std::mem::take(&mut self.history_draft);
-                self.app.picker.set_query(draft);
-            }
-            Some(cur) => {
-                let cli_mode = self.app.cli_mode;
-                if let Some(text) = self.app.history.get(cli_mode, cur - 1).map(str::to_owned) {
-                    self.history_cursor = Some(cur - 1);
-                    self.app.picker.set_query(text);
-                }
-            }
-        }
-    }
-
     /// A mode's background work landed new data its rows are computed from
     /// (calc's exchange rates): recompute them.
     pub fn sources_changed(&mut self) {
@@ -519,7 +477,7 @@ impl Session {
         let Some(answer) = self.app.calc_history_answer(mi) else {
             return false;
         };
-        self.history_cursor = None;
+        self.recall.reset();
         let picker = &mut self.app.picker;
         picker.set_query(answer);
         picker.selected = 0;

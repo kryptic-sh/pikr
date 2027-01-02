@@ -12,6 +12,7 @@ pub mod keys;
 pub mod keyspec;
 pub mod matcher;
 pub mod query_text;
+mod recall;
 pub mod session;
 pub mod state;
 
