@@ -15,6 +15,8 @@ use std::process::{
 
 pub mod calc;
 pub mod clipboard;
+#[cfg(windows)]
+mod com;
 pub mod dmenu;
 // drun: XDG `.desktop` launcher on Unix; `shell:AppsFolder` on Windows.
 pub mod drun;

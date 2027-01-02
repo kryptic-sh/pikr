@@ -1,0 +1,36 @@
+//! Windows COM single-threaded apartment guard.
+#![allow(unsafe_code)]
+
+use windows::Win32::System::Com::{
+    COINIT_APARTMENTTHREADED,
+    CoInitializeEx,
+    CoUninitialize,
+};
+
+/// A COM apartment joined for the current thread for as long as the guard
+/// lives. Declare it before any COM interface so those drop first.
+///
+/// Joins a single-threaded apartment, as `ShellExecuteExW`'s documentation
+/// asks for: some shell extensions it may load need STA. If the thread is
+/// already in a multithreaded apartment the join fails with
+/// `RPC_E_CHANGED_MODE`; the shell calls here still work there, so the guard
+/// just doesn't release it. Clipboard mode uses it too, on a thread of its
+/// own, since WinRT's `Clipboard` refuses activation from an MTA.
+pub(super) struct ComApartment {
+    joined: bool,
+}
+
+impl ComApartment {
+    pub(super) fn enter() -> Self {
+        let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        Self { joined: hr.is_ok() }
+    }
+}
+
+impl Drop for ComApartment {
+    fn drop(&mut self) {
+        if self.joined {
+            unsafe { CoUninitialize() };
+        }
+    }
+}
