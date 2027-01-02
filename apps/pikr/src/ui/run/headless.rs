@@ -155,7 +155,7 @@ fn with_window<T>(
     // No system fonts: text draws in crcbl's built-in face, and nothing here
     // looks at it.
     let fonts = Fonts {
-        theme: Err("headless test".into()),
+        theme: Err(anyhow::anyhow!("headless test")),
         fallbacks: Vec::new(),
     };
     // No desktop's icon theme either: a test must not depend on the machine.

@@ -147,7 +147,7 @@ impl View {
             .preedit
             .cursor
             .filter(|&i| preedit.is_char_boundary(i))
-            .unwrap_or_else(|| preedit.len());
+            .unwrap_or(preedit.len());
         let composing = [
             mask_password(app.password, &preedit[..at]),
             mask_password(app.password, &preedit[at..]),
