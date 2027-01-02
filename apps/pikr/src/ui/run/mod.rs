@@ -316,60 +316,11 @@ impl<'a> Window<'a> {
 
         let mut dirty = true;
         loop {
-            if let Some((rx, _)) = &landing {
-                // However many files landed, one frame draws them all; the
-                // frame itself still waits for the GPU's pacing.
-                let (landed, done) = drain(rx);
-                dirty |= landed;
-                // What landed may be what the rows are computed from (calc's
-                // exchange rates), not only what they draw.
-                if landed && let Content::Picker { session, .. } = &mut content {
-                    session.sources_changed();
-                }
-                if done {
-                    landing = None;
-                }
-            }
-            if let (Some((rx, _)), Content::Picker { session, .. }) = (&arrived, &mut content)
-                && let Ok(loaded) = rx.try_recv()
-            {
-                match loaded {
-                    Ok(entries) => session.entries_arrived(&entries),
-                    // Same outcome as a read error without --loading.
-                    Err(e) => return Err(anyhow!("reading stdin: {e}")),
-                }
-                arrived = None;
-                dirty = true;
-            }
+            dirty |= Self::take_background_news(&mut content, &mut arrived, &mut landing)?;
 
-            let mut events = std::mem::take(&mut early);
-            self.shell.pump(&mut |event| events.push(event));
-            let mut exit = None;
-            for event in events {
-                self.gpu.observe(&event);
-                match self.handle(event, &mut content)? {
-                    Step::Continue(changed) => dirty |= changed,
-                    Step::Exit(payloads, code) => {
-                        exit = Some((payloads, code));
-                        break;
-                    }
-                }
-            }
-            if exit.is_none()
-                && let Content::Picker { session, .. } = &mut content
-                && let Some(redraws) = session.take_redraws()
-            {
-                landing = redraws.map(|rx| self.forward(rx));
-            }
-            if exit.is_none() && self.close_at.is_some_and(|at| Instant::now() >= at) {
-                tracing::debug!("the keyboard focus did not come back; closing");
-                exit = Some((Vec::new(), 1));
-            }
-            if let Some(exit) = exit {
-                if let Content::Picker { session, .. } = &content {
-                    session.save();
-                }
-                return Ok(exit);
+            match self.handle_events(&mut early, &mut content, &mut landing)? {
+                Step::Continue(changed) => dirty |= changed,
+                Step::Exit(payloads, code) => return Ok((payloads, code)),
             }
 
             self.sync_text_input(&content)?;
@@ -380,34 +331,120 @@ impl<'a> Window<'a> {
                 dirty = true;
             }
 
-            if dirty && self.gpu.frame_due() {
-                let pointer = PointerInput {
-                    down: self.pointer_down,
-                    ..PointerInput::hovering(self.pointer)
-                };
-                self.frame(&content, pointer)?;
-                if self.gpu.present(self.shell, &self.list, &self.atlas)? {
-                    dirty = false;
-                    self.log_first_paint();
-                } else {
-                    // Out of date and reconfigured. Retrying at once would
-                    // spin while it stays out of date (a window with no size).
-                    self.shell.wait_events(Some(PRESENT_RETRY));
-                }
+            if self.draw(&content, &mut dirty)? {
                 continue;
             }
-            let mut timeout = self
-                .focused
-                .then(|| self.blink_at.saturating_duration_since(Instant::now()));
-            if matches!(arrived, Some((_, false))) || matches!(landing, Some((_, false))) {
-                timeout = Some(timeout.map_or(LOADING_POLL, |t| t.min(LOADING_POLL)));
-            }
-            if let Some(at) = self.close_at {
-                let left = at.saturating_duration_since(Instant::now());
-                timeout = Some(timeout.map_or(left, |t| t.min(left)));
-            }
-            self.shell.wait_events(timeout);
+            let polling =
+                matches!(arrived, Some((_, false))) || matches!(landing, Some((_, false)));
+            self.shell.wait_events(self.next_wait(polling));
         }
+    }
+
+    fn take_background_news(
+        content: &mut Content,
+        arrived: &mut Option<(mpsc::Receiver<LoadedEntries>, bool)>,
+        landing: &mut Option<(mpsc::Receiver<()>, bool)>,
+    ) -> Result<bool> {
+        let mut changed = false;
+        if let Some((rx, _)) = landing.as_ref() {
+            // However many files landed, one frame draws them all; the
+            // frame itself still waits for the GPU's pacing.
+            let (landed, done) = drain(rx);
+            changed |= landed;
+            // What landed may be what the rows are computed from (calc's
+            // exchange rates), not only what they draw.
+            if landed && let Content::Picker { session, .. } = content {
+                session.sources_changed();
+            }
+            if done {
+                *landing = None;
+            }
+        }
+        if let (Some((rx, _)), Content::Picker { session, .. }) = (arrived.as_ref(), content)
+            && let Ok(loaded) = rx.try_recv()
+        {
+            match loaded {
+                Ok(entries) => session.entries_arrived(&entries),
+                // Same outcome as a read error without --loading.
+                Err(e) => return Err(anyhow!("reading stdin: {e}")),
+            }
+            *arrived = None;
+            changed = true;
+        }
+        Ok(changed)
+    }
+
+    fn handle_events(
+        &mut self,
+        events: &mut Vec<ShellEvent>,
+        content: &mut Content,
+        landing: &mut Option<(mpsc::Receiver<()>, bool)>,
+    ) -> Result<Step> {
+        let mut events = std::mem::take(events);
+        self.shell.pump(&mut |event| events.push(event));
+        let mut changed = false;
+        let mut exit = None;
+        for event in events {
+            self.gpu.observe(&event);
+            match self.handle(event, content)? {
+                Step::Continue(event_changed) => changed |= event_changed,
+                Step::Exit(payloads, code) => {
+                    exit = Some((payloads, code));
+                    break;
+                }
+            }
+        }
+        if exit.is_none()
+            && let Content::Picker { session, .. } = content
+            && let Some(redraws) = session.take_redraws()
+        {
+            *landing = redraws.map(|rx| self.forward(rx));
+        }
+        if exit.is_none() && self.close_at.is_some_and(|at| Instant::now() >= at) {
+            tracing::debug!("the keyboard focus did not come back; closing");
+            exit = Some((Vec::new(), 1));
+        }
+        if let Some((payloads, code)) = exit {
+            if let Content::Picker { session, .. } = content {
+                session.save();
+            }
+            return Ok(Step::Exit(payloads, code));
+        }
+        Ok(Step::Continue(changed))
+    }
+
+    fn draw(&mut self, content: &Content, dirty: &mut bool) -> Result<bool> {
+        if !(*dirty && self.gpu.frame_due()) {
+            return Ok(false);
+        }
+        let pointer = PointerInput {
+            down: self.pointer_down,
+            ..PointerInput::hovering(self.pointer)
+        };
+        self.frame(content, pointer)?;
+        if self.gpu.present(self.shell, &self.list, &self.atlas)? {
+            *dirty = false;
+            self.log_first_paint();
+        } else {
+            // Out of date and reconfigured. Retrying at once would
+            // spin while it stays out of date (a window with no size).
+            self.shell.wait_events(Some(PRESENT_RETRY));
+        }
+        Ok(true)
+    }
+
+    fn next_wait(&self, polling: bool) -> Option<Duration> {
+        let mut timeout = self
+            .focused
+            .then(|| self.blink_at.saturating_duration_since(Instant::now()));
+        if polling {
+            timeout = Some(timeout.map_or(LOADING_POLL, |t| t.min(LOADING_POLL)));
+        }
+        if let Some(at) = self.close_at {
+            let left = at.saturating_duration_since(Instant::now());
+            timeout = Some(timeout.map_or(left, |t| t.min(left)));
+        }
+        timeout
     }
 
     /// Where the window is transparent, takes the pointer only inside the
