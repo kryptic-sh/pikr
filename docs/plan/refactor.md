@@ -351,10 +351,6 @@ dispatch `ci.yml` on the branch, before a slice that touches them lands.
 
 - The open Dependabot branch (`actions/checkout` 7) edits `ci.yml` and
   `cron.yml` only. No slice depends on it.
-- The [`:` mode switch bugs](../backlog/mode-switch-bugs.md) sit in
-  `AppState::switch_mode` and `app::run`. Fix them before slices 7 and 11, so
-  the fix is not moved twice. A single mode constructor belongs to that fix, not
-  to this plan.
 
 ## Left alone
 

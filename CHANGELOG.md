@@ -13,6 +13,9 @@ and this project adheres to
 - Concurrent `calc` exchange-rate refreshes now write to unique temporary files
   before renaming into place, so two pikr instances cannot publish a torn rates
   cache.
+- Switching modes with `:` no longer loses calc's locale separators and exchange
+  rates, empties `:dmenu` after leaving a dmenu list, or drops `:drun`, `:run`
+  and `:ssh` on Windows.
 
 ## [0.11.0] - 2026-12-23
 

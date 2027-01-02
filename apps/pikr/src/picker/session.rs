@@ -73,6 +73,9 @@ pub struct Session {
     /// on exit: they must not write the user's state files.
     #[cfg(test)]
     persist: bool,
+    /// `redraws` receiver from the latest mode switch (`Some(None)` drops the
+    /// previous mode's receiver).
+    pending_redraws: Option<Option<std::sync::mpsc::Receiver<()>>>,
 }
 
 impl Session {
@@ -90,9 +93,22 @@ impl Session {
             history_dirty: false,
             #[cfg(test)]
             persist: true,
+            pending_redraws: None,
         };
         session.rerank_if_query_changed();
         session
+    }
+
+    /// Takes the `redraws` receiver produced by a mode switch, if one happened.
+    pub fn take_redraws(&mut self) -> Option<Option<std::sync::mpsc::Receiver<()>>> {
+        self.pending_redraws.take()
+    }
+
+    /// Arms a pending `redraws` transition as a mode switch does, for tests
+    /// that drive `Window::run` without touching disk or network.
+    #[cfg(test)]
+    pub(crate) fn set_pending_redraws(&mut self, redraws: Option<std::sync::mpsc::Receiver<()>>) {
+        self.pending_redraws = Some(redraws);
     }
 
     /// Swaps in the `--loading` rows once stdin has closed, unless `:mode`
@@ -101,8 +117,9 @@ impl Session {
         if self.loading.is_none() {
             return;
         }
-        self.app
-            .set_entries(entries.iter().cloned().map(Arc::new).collect());
+        let entries: Vec<Arc<Entry>> = entries.iter().cloned().map(Arc::new).collect();
+        self.app.dmenu_entries = entries.clone();
+        self.app.set_entries(entries);
         self.app.rerank();
         self.loading = None;
     }
@@ -319,7 +336,7 @@ impl Session {
                     }
                     self.loading = None;
                 }
-                self.app.switch_mode(mode);
+                self.pending_redraws = Some(self.app.switch_mode(mode));
                 // The new mode starts with a clean recall state.
                 self.history_cursor = None;
                 self.history_draft.clear();
@@ -912,5 +929,37 @@ mod tests {
             s.click_row(1),
             Outcome::exit(vec![Payload::Stdout("beta".into())], 0)
         );
+    }
+
+    #[test]
+    fn loading_entries_survive_mode_switch_round_trip() {
+        let mut s = Session::new(
+            app_state(CliMode::Dmenu, &[], false),
+            Some("loading".into()),
+        );
+        s.entries_arrived(&[Entry::stdout("alpha"), Entry::stdout("beta")]);
+        assert_eq!(s.loading, None);
+
+        s.handle_key(&named(NamedKey::Escape), none());
+        s.handle_key(&ch(":"), none());
+        type_text(&mut s, "emoji");
+        assert_eq!(
+            s.handle_key(&named(NamedKey::Enter), none()),
+            Outcome::Continue
+        );
+        assert_eq!(s.app.cli_mode, CliMode::Emoji);
+        assert!(matches!(s.take_redraws(), Some(None)));
+
+        // Still in Normal mode after the switch.
+        s.handle_key(&ch(":"), none());
+        type_text(&mut s, "dmenu");
+        assert_eq!(
+            s.handle_key(&named(NamedKey::Enter), none()),
+            Outcome::Continue
+        );
+        assert_eq!(s.app.cli_mode, CliMode::Dmenu);
+        assert!(matches!(s.take_redraws(), Some(None)));
+        let labels: Vec<&str> = s.app.entries.iter().map(|e| e.label.as_str()).collect();
+        assert_eq!(labels, ["alpha", "beta"]);
     }
 }

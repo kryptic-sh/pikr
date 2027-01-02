@@ -160,6 +160,19 @@ pub trait Mode {
     }
 }
 
+/// Construct the mode implementation for `mode`.
+pub fn build(mode: crate::cli::Mode) -> Box<dyn Mode> {
+    match mode {
+        crate::cli::Mode::Calc => Box::new(calc::Calc::default()),
+        crate::cli::Mode::Clipboard => Box::new(clipboard::Clipboard),
+        crate::cli::Mode::Dmenu => Box::new(dmenu::Dmenu),
+        crate::cli::Mode::Drun => Box::new(drun::Drun::default()),
+        crate::cli::Mode::Emoji => Box::new(emoji::Emoji),
+        crate::cli::Mode::Run => Box::new(run::Run),
+        crate::cli::Mode::Ssh => Box::new(ssh::Ssh),
+    }
+}
+
 /// Execute a selected entry's payload. The runtime calls this once after the
 /// user accepts; the mode is no longer involved.
 pub fn execute(payload: &Payload) -> Result<()> {
@@ -389,6 +402,24 @@ mod tests {
                 payload: wait,
             })]);
         assert_eq!(exec_key, wait_key);
+    }
+
+    #[test]
+    fn build_constructs_a_mode_for_every_cli_mode() {
+        let modes = [
+            crate::cli::Mode::Calc,
+            crate::cli::Mode::Clipboard,
+            crate::cli::Mode::Dmenu,
+            crate::cli::Mode::Drun,
+            crate::cli::Mode::Emoji,
+            crate::cli::Mode::Run,
+            crate::cli::Mode::Ssh,
+        ];
+        for mode in modes {
+            let _built = super::build(mode);
+        }
+        let mut emoji = super::build(crate::cli::Mode::Emoji);
+        assert!(!emoji.collect().unwrap().is_empty());
     }
 }
 

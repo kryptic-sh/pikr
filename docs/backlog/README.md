@@ -13,10 +13,6 @@ deletes its file and its line.
 - [Resume 0.12.0 refactor, accept-latency, and release batch](release-0-12-batch.md)
 - [Speed up accept-to-launch latency under load](accept-launch-latency.md)
 
-## Modes and calc
-
-- [Switching modes with `:` loses or empties lists](mode-switch-bugs.md)
-
 ## CI and dependencies
 
 - [Drop the `zbus` advisories once AccessKit is on `zbus` 6](accesskit-zbus-6.md)

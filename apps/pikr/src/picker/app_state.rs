@@ -100,6 +100,9 @@ pub(crate) fn selection_range(mode: VimMode, anchor: Option<usize>, sel: usize) 
 pub struct AppState {
     pub picker: PickerState,
     pub entries: Vec<Arc<Entry>>,
+    /// Stdin entries kept from startup (or `--loading` arrival) so `:dmenu`
+    /// restores them without re-reading an exhausted or locked stdin.
+    pub dmenu_entries: Vec<Arc<Entry>>,
     /// Usage keys parallel to `entries` (one per entry, same order), so the
     /// per-keystroke bonus loop looks up frecency by key instead of rebuilding
     /// a String per entry. Rebuilt whenever `entries` is replaced.
@@ -308,6 +311,16 @@ impl AppState {
         self.picker.clamp_selected(self.matches.len());
     }
 
+    /// Updates calc's exchange rates and recomputes history results without reranking.
+    fn load_calc_sources(&mut self, rates: crate::modes::calc::Rates) {
+        self.calc_rates = rates;
+        self.calc_results = crate::modes::calc::precompute(
+            self.history.list(CliMode::Calc),
+            self.calc_separators,
+            &self.calc_rates,
+        );
+    }
+
     /// Re-reads what calc's rows are computed from (the cached exchange
     /// rates) and recomputes them: on switching to calc, and when a rate
     /// refresh lands while calc is open.
@@ -315,54 +328,46 @@ impl AppState {
         if self.cli_mode != CliMode::Calc {
             return;
         }
-        self.calc_rates = crate::modes::calc::load_rates();
-        self.calc_results = crate::modes::calc::precompute(
-            self.history.list(CliMode::Calc),
-            self.calc_separators,
-            &self.calc_rates,
-        );
+        self.load_calc_sources(crate::modes::calc::load_rates());
         self.rerank();
     }
 
-    pub fn switch_mode(&mut self, mode: CliMode) {
+    pub fn switch_mode(&mut self, mode: CliMode) -> Option<std::sync::mpsc::Receiver<()>> {
+        self.switch_mode_with(mode, crate::modes::build, crate::modes::calc::load_rates)
+    }
+
+    pub(crate) fn switch_mode_with(
+        &mut self,
+        mode: CliMode,
+        build: impl FnOnce(CliMode) -> Box<dyn crate::modes::Mode>,
+        load_rates: impl FnOnce() -> crate::modes::calc::Rates,
+    ) -> Option<std::sync::mpsc::Receiver<()>> {
         self.cli_mode = mode;
-        // Unsupported-on-this-platform modes resolve to `None`: the mode
-        // label switches but the list is cleared rather than showing the
-        // previous mode's entries under the new label. Unix behavior is
-        // unchanged — every mode constructs its real Mode.
-        let m: Option<Box<dyn crate::modes::Mode>> = match mode {
-            CliMode::Calc => Some(Box::new(crate::modes::calc::Calc::default())),
-            CliMode::Clipboard => Some(Box::new(crate::modes::clipboard::Clipboard)),
-            CliMode::Dmenu => Some(Box::new(crate::modes::dmenu::Dmenu)),
-            #[cfg(unix)]
-            CliMode::Drun => Some(Box::new(crate::modes::drun::Drun::default())),
-            #[cfg(not(unix))]
-            CliMode::Drun => None,
-            CliMode::Emoji => Some(Box::new(crate::modes::emoji::Emoji)),
-            #[cfg(unix)]
-            CliMode::Run => Some(Box::new(crate::modes::run::Run)),
-            #[cfg(not(unix))]
-            CliMode::Run => None,
-            #[cfg(unix)]
-            CliMode::Ssh => Some(Box::new(crate::modes::ssh::Ssh)),
-            #[cfg(not(unix))]
-            CliMode::Ssh => None,
-        };
-        let entries = match m {
-            Some(mut m) => m
+        // Stdin can only be read once: `:dmenu` restores the captured list
+        // instead of re-reading exhausted stdin or waiting on `--loading`.
+        let (entries, redraws) = if mode == CliMode::Dmenu {
+            (self.dmenu_entries.clone(), None)
+        } else {
+            let mut built = build(mode);
+            let entries = built
                 .collect()
                 .unwrap_or_default()
                 .into_iter()
                 .map(Arc::new)
-                .collect(),
-            None => Vec::new(),
+                .collect();
+            (entries, built.redraws())
         };
+        if mode == CliMode::Calc {
+            self.load_calc_sources(load_rates());
+        }
+        self.calc_live_row = false;
         self.set_entries(entries);
         self.picker.query.clear();
         self.picker.query_cursor = 0;
         self.picker.selected = 0;
         self.picker.reset_after_mode_switch();
         self.rerank();
+        redraws
     }
 }
 
@@ -395,11 +400,17 @@ pub(crate) mod tests {
     /// driving `rerank` without a window.
     pub(crate) fn app_state(cli_mode: CliMode, labels: &[&str], password: bool) -> AppState {
         let entries: Vec<Arc<Entry>> = labels.iter().map(|l| Arc::new(Entry::stdout(*l))).collect();
+        let dmenu_entries = if cli_mode == CliMode::Dmenu {
+            entries.clone()
+        } else {
+            Vec::new()
+        };
         AppState {
             picker: crate::picker::state::PickerState::new(),
             usage_keys: crate::picker::frecency::entry_keys(&entries),
             match_keys: crate::picker::matcher::match_keys(&entries),
             entries,
+            dmenu_entries,
             matches: Vec::new(),
             g_pending: false,
             cli_mode,
@@ -645,5 +656,106 @@ pub(crate) mod tests {
         assert_eq!(move_down_selection(0, 2, 5), 2);
         assert_eq!(move_down_selection(4, 2, 5), 4);
         assert_eq!(move_down_selection(0, 2, 0), 0);
+    }
+
+    #[test]
+    fn switching_to_calc_keeps_separators_loads_rates_and_returns_redraws() {
+        struct StubCalc {
+            redraws: Option<std::sync::mpsc::Receiver<()>>,
+        }
+
+        impl crate::modes::Mode for StubCalc {
+            fn collect(&mut self) -> anyhow::Result<Vec<Entry>> {
+                Ok(Vec::new())
+            }
+
+            fn redraws(&mut self) -> Option<std::sync::mpsc::Receiver<()>> {
+                self.redraws.take()
+            }
+        }
+
+        let mut state = app_state(CliMode::Dmenu, &["alpha"], false);
+        let seps = crate::modes::calc::Separators {
+            decimal: ',',
+            group: '.',
+        };
+        state.calc_separators = seps;
+        state.history.push(CliMode::Calc, "1,5 + 2,5");
+        state.history.push(CliMode::Calc, "100 USD to EUR");
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut rx_cell = Some(rx);
+        let got_rx = state
+            .switch_mode_with(
+                CliMode::Calc,
+                move |mode| {
+                    assert_eq!(mode, CliMode::Calc);
+                    Box::new(StubCalc {
+                        redraws: rx_cell.take(),
+                    })
+                },
+                crate::modes::calc::sample_rates,
+            )
+            .expect("calc mode switch must return redraws");
+        tx.send(()).unwrap();
+        assert_eq!(got_rx.try_recv(), Ok(()));
+
+        assert_eq!(state.cli_mode, CliMode::Calc);
+        assert_eq!(state.calc_separators, seps);
+        assert_eq!(
+            state
+                .calc_results
+                .get("1,5 + 2,5")
+                .map(|a| a.output.as_str()),
+            Some("4")
+        );
+        let converted = state
+            .calc_results
+            .get("100 USD to EUR")
+            .expect("rate-backed history must precompute");
+        assert_eq!(converted.output, "92,49 EUR");
+        assert_eq!(converted.note.as_deref(), Some("rates: ECB 2026-11-12"));
+        assert_eq!(state.matches.len(), 2);
+
+        state.picker.query = "2,5 + 3,5".to_owned();
+        state.rerank();
+        assert_eq!(state.entries[state.matches[0].index].label, "2,5 + 3,5 = 6");
+        assert_eq!(
+            state.entries[state.matches[0].index].payload,
+            crate::modes::Payload::Answer("6".into())
+        );
+
+        state.picker.query = "100 USD to EUR".to_owned();
+        state.rerank();
+        let live = &state.entries[state.matches[0].index];
+        assert_eq!(live.description.as_deref(), Some("rates: ECB 2026-11-12"));
+        assert_eq!(
+            live.payload,
+            crate::modes::Payload::Answer("92,49 EUR".into())
+        );
+    }
+
+    #[test]
+    fn switching_back_to_dmenu_keeps_entries_without_reading_stdin() {
+        let mut state = app_state(CliMode::Dmenu, &["alpha", "beta"], false);
+        assert!(state.switch_mode(CliMode::Emoji).is_none());
+        assert_eq!(state.cli_mode, CliMode::Emoji);
+        assert!(state.switch_mode(CliMode::Dmenu).is_none());
+        let labels: Vec<&str> = state.entries.iter().map(|e| e.label.as_str()).collect();
+        assert_eq!(labels, ["alpha", "beta"]);
+
+        assert!(state.switch_mode(CliMode::Dmenu).is_none());
+        let labels: Vec<&str> = state.entries.iter().map(|e| e.label.as_str()).collect();
+        assert_eq!(labels, ["alpha", "beta"]);
+    }
+
+    #[test]
+    fn switching_to_dmenu_from_another_mode_yields_empty_list() {
+        let mut state = app_state(CliMode::Emoji, &["😀"], false);
+        assert!(state.dmenu_entries.is_empty());
+        assert!(state.switch_mode(CliMode::Dmenu).is_none());
+        assert_eq!(state.cli_mode, CliMode::Dmenu);
+        assert!(state.entries.is_empty());
+        assert!(state.matches.is_empty());
     }
 }
