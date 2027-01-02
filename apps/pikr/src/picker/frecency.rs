@@ -551,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn serialize_roundtrip() {
+    fn usage_round_trips_through_toml() {
         let mut usage = Usage::default();
         let payload = Payload::Stdout("hello".into());
         usage.record(ModeKind::Emoji, &payload);
