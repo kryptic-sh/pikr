@@ -16,7 +16,6 @@ deletes its file and its line.
 ## Modes and calc
 
 - [Switching modes with `:` loses or empties lists](mode-switch-bugs.md)
-- [Two pikrs can publish a torn rates cache](rates-cache-torn-write.md)
 
 ## CI and dependencies
 
