@@ -22,6 +22,8 @@ pub(super) struct ComApartment {
 
 impl ComApartment {
     pub(super) fn enter() -> Self {
+        // SAFETY: initializes COM as a single-threaded apartment for the
+        // current thread; paired with `CoUninitialize` on drop when `hr.is_ok()`.
         let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
         Self { joined: hr.is_ok() }
     }
@@ -30,6 +32,8 @@ impl ComApartment {
 impl Drop for ComApartment {
     fn drop(&mut self) {
         if self.joined {
+            // SAFETY: `self.joined` is true only when `CoInitializeEx`
+            // succeeded on this thread, and `ComApartment` stays on it.
             unsafe { CoUninitialize() };
         }
     }

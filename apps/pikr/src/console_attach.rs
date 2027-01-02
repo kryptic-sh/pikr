@@ -24,6 +24,8 @@ pub fn attach_parent_console() {
     };
     // Ignore the result: failure means no parent console (GUI launch),
     // which is the normal Scoop / Explorer path.
+    // SAFETY: `ATTACH_PARENT_PROCESS` is a constant sentinel and `AttachConsole`
+    // takes no pointers.
     unsafe {
         let _ = AttachConsole(ATTACH_PARENT_PROCESS);
     }
@@ -53,11 +55,13 @@ pub fn without_console<T>(f: impl FnOnce() -> T) -> T {
         STD_OUTPUT_HANDLE,
         SetStdHandle,
     };
-    // SAFETY: these calls take no pointers; they change only which console
-    // and std handles this process has, which nothing else in pikr holds
-    // across this call (the UI is gone by the time payloads run).
+    // SAFETY: `GetConsoleWindow` takes no pointers and only reads whether this
+    // process currently has an attached console window.
     let had_console = !unsafe { GetConsoleWindow() }.0.is_null();
     if had_console {
+        // SAFETY: these calls take no pointers; they change only which console
+        // and std handles this process has, which nothing else in pikr holds
+        // across this call (the UI is gone by the time payloads run).
         unsafe {
             let _ = FreeConsole();
             for handle in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {

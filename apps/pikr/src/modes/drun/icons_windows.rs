@@ -18,8 +18,18 @@ use std::path::{
     Path,
     PathBuf,
 };
-use windows::Win32::Graphics::Gdi::HBITMAP;
+use windows::Win32::Graphics::Gdi::{
+    DeleteObject,
+    GetDC,
+    HBITMAP,
+    HDC,
+    ReleaseDC,
+};
 use windows::Win32::UI::Shell::IShellItem;
+use windows::Win32::UI::WindowsAndMessaging::{
+    DestroyIcon,
+    HICON,
+};
 
 /// Requested icon edge in pixels. Rows render icons at 24 px; a 32 px source
 /// downscales cleanly (the same request size the unix theme lookup uses).
@@ -149,10 +159,60 @@ pub(super) fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()>
     })
 }
 
+/// Caller-owned GDI bitmap deleted with `DeleteObject` on drop.
+struct OwnedBitmap(HBITMAP);
+
+impl Drop for OwnedBitmap {
+    fn drop(&mut self) {
+        if !self.0.is_invalid() {
+            // SAFETY: `self.0` is a valid caller-owned GDI bitmap handle and
+            // has not been deleted yet.
+            unsafe {
+                let _ = DeleteObject(self.0.into());
+            }
+        }
+    }
+}
+
+/// Caller-owned Win32 icon handle destroyed with `DestroyIcon` on drop.
+struct OwnedIcon(HICON);
+
+impl Drop for OwnedIcon {
+    fn drop(&mut self) {
+        if !self.0.is_invalid() {
+            // SAFETY: `self.0` is a valid caller-owned `HICON` and has not
+            // been destroyed yet.
+            unsafe {
+                let _ = DestroyIcon(self.0);
+            }
+        }
+    }
+}
+
+/// Screen device context acquired with `GetDC(None)` and released on drop.
+struct ScreenDc(HDC);
+
+impl ScreenDc {
+    fn acquire() -> Option<Self> {
+        // SAFETY: `None` requests the screen device context without a window.
+        let hdc = unsafe { GetDC(None) };
+        (!hdc.is_invalid()).then_some(Self(hdc))
+    }
+}
+
+impl Drop for ScreenDc {
+    fn drop(&mut self) {
+        // SAFETY: `self.0` is a valid DC returned by `GetDC(None)` and has
+        // not been released yet.
+        unsafe {
+            let _ = ReleaseDC(None, self.0);
+        }
+    }
+}
+
 /// Render `item`'s icon (never a content thumbnail) to PNG bytes.
 fn extract_item_icon_png(item: &IShellItem) -> Option<Vec<u8>> {
     use windows::Win32::Foundation::SIZE;
-    use windows::Win32::Graphics::Gdi::DeleteObject;
     use windows::Win32::UI::Shell::{
         IShellItemImageFactory,
         SIIGBF_ICONONLY,
@@ -164,13 +224,10 @@ fn extract_item_icon_png(item: &IShellItem) -> Option<Vec<u8>> {
         cx: ICON_PX,
         cy: ICON_PX,
     };
-    let hbm = unsafe { factory.GetImage(size, SIIGBF_ICONONLY) }.ok()?;
-    let png = hbitmap_to_png(hbm);
-    // GetImage hands the caller ownership of the bitmap.
-    unsafe {
-        let _ = DeleteObject(hbm.into());
-    }
-    png
+    // SAFETY: `factory` is a valid `IShellItemImageFactory` COM interface, and
+    // `GetImage` hands ownership of the returned `HBITMAP` to the caller.
+    let hbm = OwnedBitmap(unsafe { factory.GetImage(size, SIIGBF_ICONONLY) }.ok()?);
+    hbitmap_to_png(hbm.0)
 }
 
 /// Ask the shell for the generic `.exe` icon via `SHGFI_USEFILEATTRIBUTES`.
@@ -191,7 +248,6 @@ fn extract_generic_app_icon_png() -> Option<Vec<u8>> {
         SHGFI_USEFILEATTRIBUTES,
         SHGetFileInfoW,
     };
-    use windows::Win32::UI::WindowsAndMessaging::DestroyIcon;
 
     // Synthesized path — never touched on disk thanks to USEFILEATTRIBUTES.
     let wide: Vec<u16> = OsStr::new("application.exe")
@@ -199,7 +255,9 @@ fn extract_generic_app_icon_png() -> Option<Vec<u8>> {
         .chain(std::iter::once(0))
         .collect();
 
-    let mut shfi: SHFILEINFOW = unsafe { std::mem::zeroed() };
+    let mut shfi = SHFILEINFOW::default();
+    // SAFETY: `wide` is NUL-terminated UTF-16 and `shfi` is writable with its
+    // exact byte size passed in `cbfileinfo`.
     let result = unsafe {
         SHGetFileInfoW(
             windows::core::PCWSTR(wide.as_ptr()),
@@ -213,39 +271,28 @@ fn extract_generic_app_icon_png() -> Option<Vec<u8>> {
         return None;
     }
 
-    let hicon = shfi.hIcon;
-    let png = hicon_to_png(hicon);
-    // SHGFI_USEFILEATTRIBUTES still returns a caller-owned HICON; destroy it.
-    unsafe {
-        let _ = DestroyIcon(hicon);
-    }
-    png
+    // SHGFI_USEFILEATTRIBUTES still returns a caller-owned HICON.
+    let hicon = OwnedIcon(shfi.hIcon);
+    hicon_to_png(hicon.0)
 }
 
 /// Convert a caller-owned `HICON` to PNG bytes via its colour bitmap.
 ///
 /// Does **not** call `DestroyIcon` on `hicon` — ownership stays with the
 /// caller. The colour and mask bitmaps `GetIconInfo` creates are deleted here.
-fn hicon_to_png(hicon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<Vec<u8>> {
-    use windows::Win32::Graphics::Gdi::DeleteObject;
+fn hicon_to_png(hicon: HICON) -> Option<Vec<u8>> {
     use windows::Win32::UI::WindowsAndMessaging::{
         GetIconInfo,
         ICONINFO,
     };
 
-    let mut icon_info: ICONINFO = unsafe { std::mem::zeroed() };
+    let mut icon_info = ICONINFO::default();
+    // SAFETY: `hicon` is a valid icon handle and `icon_info` is writable.
     unsafe { GetIconInfo(hicon, &mut icon_info) }.ok()?;
 
-    let png = hbitmap_to_png(icon_info.hbmColor);
-    unsafe {
-        if !icon_info.hbmColor.is_invalid() {
-            let _ = DeleteObject(icon_info.hbmColor.into());
-        }
-        if !icon_info.hbmMask.is_invalid() {
-            let _ = DeleteObject(icon_info.hbmMask.into());
-        }
-    }
-    png
+    let color = OwnedBitmap(icon_info.hbmColor);
+    let _mask = OwnedBitmap(icon_info.hbmMask);
+    hbitmap_to_png(color.0)
 }
 
 /// Copy a bitmap's pixels out as 32 bpp and encode them as PNG bytes.
@@ -267,12 +314,14 @@ fn bitmap_size(hbm: HBITMAP) -> Option<(u32, u32)> {
         GetObjectW,
     };
 
-    let mut bm: BITMAP = unsafe { std::mem::zeroed() };
+    let mut bm = BITMAP::default();
+    // SAFETY: `hbm` is valid and non-null, and `bm` has size
+    // `size_of::<BITMAP>()`.
     let got = unsafe {
         GetObjectW(
             hbm.into(),
             std::mem::size_of::<BITMAP>() as i32,
-            Some(&mut bm as *mut BITMAP as *mut core::ffi::c_void),
+            Some((&raw mut bm).cast()),
         )
     };
     if got == 0 {
@@ -290,15 +339,12 @@ fn bitmap_size(hbm: HBITMAP) -> Option<(u32, u32)> {
 
 /// Copy `hbm`'s pixels as 32 bpp top-down BGRA via `GetDIBits`.
 fn read_bgra_pixels(hbm: HBITMAP, width: u32, height: u32) -> Option<Vec<u8>> {
-    use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::{
         BI_RGB,
         BITMAPINFO,
         BITMAPINFOHEADER,
         DIB_RGB_COLORS,
-        GetDC,
         GetDIBits,
-        ReleaseDC,
     };
 
     // `GetDIBits` writes `width * height * 4` bytes into `pixels`, so the
@@ -326,15 +372,16 @@ fn read_bgra_pixels(hbm: HBITMAP, width: u32, height: u32) -> Option<Vec<u8>> {
             biClrUsed: 0,
             biClrImportant: 0,
         },
-        ..unsafe { std::mem::zeroed() }
+        ..BITMAPINFO::default()
     };
 
-    // GetDC(HWND::default()) returns a screen DC suitable for GetDIBits
-    // without a window association.
-    let hdc = unsafe { GetDC(Some(HWND::default())) };
+    let hdc = ScreenDc::acquire()?;
+    // SAFETY: `hdc.0` and `hbm` are valid handles, `pixels` holds `len` bytes
+    // matching the `width * height * 4` 32 bpp `bmi` layout, and `bmi` is
+    // writable.
     let rows_copied = unsafe {
         GetDIBits(
-            hdc,
+            hdc.0,
             hbm,
             0,
             height,
@@ -343,7 +390,6 @@ fn read_bgra_pixels(hbm: HBITMAP, width: u32, height: u32) -> Option<Vec<u8>> {
             DIB_RGB_COLORS,
         )
     };
-    unsafe { ReleaseDC(Some(HWND::default()), hdc) };
 
     if rows_copied == 0 {
         return None;

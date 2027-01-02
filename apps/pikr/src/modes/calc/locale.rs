@@ -105,36 +105,48 @@ fn system() -> System {
 fn system() -> System {
     use std::ffi::CStr;
 
-    // SAFETY: `setlocale` with a null locale only reads the current one and
-    // returns a pointer to a NUL-terminated string (or null), which is copied
-    // before the next call can overwrite it. `localeconv` returns a pointer
-    // to a static struct whose string fields are NUL-terminated and stay valid
-    // until the next `setlocale`/`localeconv`; both are copied out before the
-    // locale is put back. No other thread uses the C locale meanwhile (see
-    // `separators`), which is what makes the process-wide switch sound.
-    unsafe {
-        let current = libc::setlocale(libc::LC_NUMERIC, std::ptr::null());
-        let previous = (!current.is_null()).then(|| CStr::from_ptr(current).to_owned());
-        if libc::setlocale(libc::LC_NUMERIC, c"".as_ptr()).is_null() {
+    // SAFETY: passing a null locale only queries the current `LC_NUMERIC`
+    // setting; no other thread uses the C locale (see `separators`).
+    let current = unsafe { libc::setlocale(libc::LC_NUMERIC, std::ptr::null()) };
+    let previous = (!current.is_null()).then(|| {
+        // SAFETY: `current` is non-null and points to a NUL-terminated string
+        // returned by `setlocale`, copied before the next `setlocale` call.
+        unsafe { CStr::from_ptr(current) }.to_owned()
+    });
+    // SAFETY: `c"".as_ptr()` is a valid NUL-terminated static string, and no
+    // other thread reads or mutates the C locale.
+    if unsafe { libc::setlocale(libc::LC_NUMERIC, c"".as_ptr()) }.is_null() {
+        return None;
+    }
+    // SAFETY: `localeconv` reads the current C locale with no concurrent
+    // locale callers.
+    let conv = unsafe { libc::localeconv() };
+    let read = |field: *const libc::c_char| -> Option<char> {
+        if field.is_null() {
             return None;
         }
-        let conv = libc::localeconv();
-        let read = |field: *const libc::c_char| -> Option<char> {
-            if field.is_null() {
-                return None;
-            }
-            one_char(CStr::from_ptr(field).to_str().ok()?)
-        };
-        let answer = if conv.is_null() {
-            None
-        } else {
-            read((*conv).decimal_point).map(|d| (d, read((*conv).thousands_sep)))
-        };
-        if let Some(previous) = &previous {
+        // SAFETY: `field` is a non-null NUL-terminated string from `lconv` and
+        // stays valid until `setlocale` restores `previous` below.
+        let text = unsafe { CStr::from_ptr(field) }.to_str().ok()?;
+        one_char(text)
+    };
+    let answer = if conv.is_null() {
+        None
+    } else {
+        // SAFETY: `conv` is non-null and points to `localeconv`'s static
+        // `lconv` struct, valid until the next `setlocale` call.
+        let (decimal_point, thousands_sep) =
+            unsafe { ((*conv).decimal_point, (*conv).thousands_sep) };
+        read(decimal_point).map(|d| (d, read(thousands_sep)))
+    };
+    if let Some(previous) = &previous {
+        // SAFETY: `previous` is a NUL-terminated C string copied from the
+        // initial `setlocale` query, and no other thread uses the C locale.
+        unsafe {
             libc::setlocale(libc::LC_NUMERIC, previous.as_ptr());
         }
-        answer
     }
+    answer
 }
 
 #[cfg(not(any(unix, windows)))]

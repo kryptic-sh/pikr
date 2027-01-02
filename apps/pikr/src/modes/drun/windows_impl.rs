@@ -179,6 +179,8 @@ pub fn launch(app_id: &str) -> Result<()> {
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
+    // SAFETY: `info.cbSize` matches `SHELLEXECUTEINFOW` and `info.lpFile`
+    // points into `target`, which stays live and NUL-terminated for the call.
     unsafe { ShellExecuteExW(&mut info) }.with_context(|| format!("launch {app_id}"))
 }
 
@@ -200,9 +202,13 @@ fn enumerate(icons: Icons, landed: &dyn Fn()) -> Result<Vec<App>> {
     let _span = tracing::debug_span!("drun_apps_folder_enumerate").entered();
     let _com = ComApartment::enter();
 
+    // SAFETY: `&FOLDERID_AppsFolder` is a valid static `KNOWNFOLDERID` and
+    // `_com` keeps COM initialized on this thread.
     let folder: IShellItem =
         unsafe { SHGetKnownFolderItem(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None) }
             .context("open shell:AppsFolder")?;
+    // SAFETY: `folder` is a valid `IShellItem` and `&BHID_EnumItems` is a
+    // valid static handler GUID.
     let items: IEnumShellItems = unsafe { folder.BindToHandler(None, &BHID_EnumItems) }
         .context("enumerate shell:AppsFolder")?;
 
@@ -211,6 +217,8 @@ fn enumerate(icons: Icons, landed: &dyn Fn()) -> Result<Vec<App>> {
         let mut slot = [None];
         // `Next` reports the end of the list as S_FALSE, which windows-rs
         // maps to `Ok` — an empty slot is the real end-of-list signal.
+        // SAFETY: `items` is a valid `IEnumShellItems` and `slot` is a
+        // 1-element out-buffer matching the requested count.
         unsafe { items.Next(&mut slot, None) }.context("read shell:AppsFolder item")?;
         let Some(item) = slot[0].take() else { break };
         let (Some(label), Some(id)) = (
@@ -311,13 +319,31 @@ fn is_launchable(label: &str, app_id: &str) -> bool {
     !is_document
 }
 
+/// COM task-allocated UTF-16 string freed via `CoTaskMemFree` on drop.
+struct CoTaskMemPwstr(windows::core::PWSTR);
+
+impl Drop for CoTaskMemPwstr {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            // SAFETY: `self.0` was allocated by a COM call (`GetDisplayName`)
+            // and is freed once via `CoTaskMemFree`.
+            unsafe { CoTaskMemFree(Some(self.0.0.cast_const().cast())) };
+        }
+    }
+}
+
 /// Read one of `item`'s names, freeing the shell-allocated buffer. `None` when
 /// the shell has no such name or it is not valid UTF-16.
 fn display_name(item: &IShellItem, kind: SIGDN) -> Option<String> {
-    let raw = unsafe { item.GetDisplayName(kind) }.ok()?;
-    let name = unsafe { raw.to_string() }.ok();
-    unsafe { CoTaskMemFree(Some(raw.0.cast_const().cast())) };
-    name
+    // SAFETY: `item` is a valid `IShellItem` and `GetDisplayName` returns a
+    // COM task-allocated `PWSTR` freed by `CoTaskMemPwstr`.
+    let raw = CoTaskMemPwstr(unsafe { item.GetDisplayName(kind) }.ok()?);
+    if raw.0.is_null() {
+        return None;
+    }
+    // SAFETY: `raw.0` is non-null, NUL-terminated UTF-16 returned by
+    // `GetDisplayName`, and remains valid until `raw` drops.
+    unsafe { raw.0.to_string() }.ok()
 }
 
 #[cfg(test)]
