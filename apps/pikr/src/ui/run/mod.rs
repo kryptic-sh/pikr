@@ -115,41 +115,9 @@ pub struct WindowSpec {
 /// Opens the window, runs until the picker finishes, then — window gone —
 /// runs what it chose and exits the process.
 pub fn run(spec: WindowSpec, content: Content, startup_started: Instant) -> Result<()> {
-    // Finding and reading the fonts overlaps opening the window and the
-    // GPU, the slow part of startup. The thread may go on asking the system
-    // after it has answered; see `load_fonts`.
-    let (fonts, font_lookup) = {
-        let family = spec.font_family.clone();
-        let (ready, fonts) = mpsc::channel();
-        let lookup = std::thread::spawn(move || load_fonts(&family, font_lookup::path(), &ready));
-        (fonts, lookup)
-    };
-    // So do finding the desktop's icon theme, which may run `gsettings`, and
-    // the first rows' icon lookups, which read every directory of each icon
-    // theme they reach.
-    let icons = {
-        let configured = spec.icon_theme.clone();
-        let first = match &content {
-            Content::Picker { session, .. } => first_page_icons(session),
-            Content::Message(_) => Vec::new(),
-        };
-        std::thread::spawn(move || {
-            let mut icons = Icons::new(&icon_theme::chosen(configured.as_deref()));
-            icons.warm(first.iter().map(Option::as_deref));
-            icons
-        })
-    };
-    let mut shell = crcbl_shell::open().context("opening the window system")?;
-    let window = create_window(shell.as_mut(), &spec)?;
-    let (extent, early) = wait_for_size(shell.as_mut(), window)?;
-    let saved = gpu_choice::load();
-    let mut gpu = Gpu::open(
-        shell.as_ref(),
-        window,
-        extent,
-        platform_backend()?,
-        saved.as_ref(),
-    )?;
+    let (fonts, font_lookup) = start_font_thread(&spec.font_family);
+    let icons = start_icon_thread(spec.icon_theme.as_deref(), &content);
+    let (mut shell, window, mut gpu, early) = open_window_and_gpu(&spec)?;
     let fonts = fonts.recv().unwrap_or_else(|_| Fonts {
         theme: Err("the font loader panicked".into()),
         fallbacks: Vec::new(),
@@ -186,6 +154,52 @@ pub fn run(spec: WindowSpec, content: Content, startup_started: Instant) -> Resu
     // would leave its temporary state file behind.
     let _ = font_lookup.join();
     std::process::exit(code);
+}
+
+/// Finding and reading the fonts overlaps opening the window and the GPU,
+/// the slow part of startup. The thread may go on asking the system after it
+/// has answered; see `load_fonts`.
+fn start_font_thread(family: &str) -> (mpsc::Receiver<Fonts>, std::thread::JoinHandle<()>) {
+    let family = family.to_owned();
+    let (ready, fonts) = mpsc::channel();
+    let lookup = std::thread::spawn(move || load_fonts(&family, font_lookup::path(), &ready));
+    (fonts, lookup)
+}
+
+/// Finding the desktop's icon theme (which may run `gsettings`) and the first
+/// rows' icon lookups (which read every directory of each icon theme they
+/// reach) overlap opening the window and the GPU.
+fn start_icon_thread(
+    configured: Option<&str>,
+    content: &Content,
+) -> std::thread::JoinHandle<Icons> {
+    let configured = configured.map(str::to_owned);
+    let first = match content {
+        Content::Picker { session, .. } => first_page_icons(session),
+        Content::Message(_) => Vec::new(),
+    };
+    std::thread::spawn(move || {
+        let mut icons = Icons::new(&icon_theme::chosen(configured.as_deref()));
+        icons.warm(first.iter().map(Option::as_deref));
+        icons
+    })
+}
+
+fn open_window_and_gpu(
+    spec: &WindowSpec,
+) -> Result<(Box<dyn Shell>, WindowId, Gpu, Vec<ShellEvent>)> {
+    let mut shell = crcbl_shell::open().context("opening the window system")?;
+    let window = create_window(shell.as_mut(), spec)?;
+    let (extent, early) = wait_for_size(shell.as_mut(), window)?;
+    let saved = gpu_choice::load();
+    let gpu = Gpu::open(
+        shell.as_ref(),
+        window,
+        extent,
+        platform_backend()?,
+        saved.as_ref(),
+    )?;
+    Ok((shell, window, gpu, early))
 }
 
 struct Window<'a> {
