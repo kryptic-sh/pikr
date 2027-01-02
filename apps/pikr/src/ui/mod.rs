@@ -5,6 +5,7 @@ pub mod font_lookup;
 pub mod gpu;
 pub mod gpu_choice;
 pub mod keyboard;
+mod query_line;
 pub mod run;
 pub mod theme_css;
 pub mod view;
