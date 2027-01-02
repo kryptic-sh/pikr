@@ -71,209 +71,170 @@ pub fn key_to_action(
     ctrl: bool,
     shift: bool,
 ) -> Option<Action> {
-    let vim_mode = state.vim_mode;
+    match state.vim_mode {
+        VimMode::Visual => visual_key(state, key, ctrl),
+        VimMode::Insert => insert_key(key, ctrl, shift),
+        VimMode::Normal => normal_key(state, key, ctrl),
+    }
+}
 
-    match vim_mode {
-        // Visual mode shares the Normal motion vocabulary (j/k/G/gg/arrows/
-        // pgup/pgdn/Home/End) — `v` extends the range instead of starting a
-        // new one. Escape collapses back to Normal.
-        VimMode::Visual => match key {
-            Key::Named(NamedKey::Escape) => {
-                state.count = None;
-                Some(Action::EnterNormal)
-            }
-            // `v` / `V` / `<C-v>` in Visual collapses back to Normal (vim
-            // semantics: same trigger toggles the mode off). The first arm
-            // matches "v" regardless of modifier, so `<C-v>` is covered too.
-            Key::Character(s) if s.as_str() == "v" || s.as_str() == "V" => {
-                Some(Action::EnterNormal)
-            }
-            _ => normal_or_visual_key(state, key, ctrl),
-        },
+/// Visual mode shares the Normal motion vocabulary (j/k/G/gg/arrows/
+/// pgup/pgdn/Home/End) — `v` extends the range instead of starting a
+/// new one. Escape collapses back to Normal.
+fn visual_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Option<Action> {
+    match key {
+        Key::Named(NamedKey::Escape) => {
+            state.count = None;
+            Some(Action::EnterNormal)
+        }
+        // `v` / `V` / `<C-v>` in Visual collapses back to Normal (vim
+        // semantics: same trigger toggles the mode off). The first arm
+        // matches "v" regardless of modifier, so `<C-v>` is covered too.
+        Key::Character(s) if s.as_str() == "v" || s.as_str() == "V" => Some(Action::EnterNormal),
+        _ => normal_or_visual_key(state, key, ctrl),
+    }
+}
 
-        VimMode::Insert => match key {
-            Key::Named(NamedKey::Escape) => Some(Action::EnterNormal),
-            Key::Named(NamedKey::Enter) => {
-                if shift {
-                    Some(Action::AcceptCustom)
-                } else {
-                    Some(Action::Accept)
-                }
+fn insert_key(key: &Key, ctrl: bool, shift: bool) -> Option<Action> {
+    match key {
+        Key::Named(NamedKey::Escape) => Some(Action::EnterNormal),
+        Key::Named(NamedKey::Enter) => {
+            if shift {
+                Some(Action::AcceptCustom)
+            } else {
+                Some(Action::Accept)
             }
-            Key::Named(NamedKey::Backspace) => Some(Action::Backspace),
-            Key::Named(NamedKey::Delete) => Some(Action::DeleteForward),
-            Key::Named(NamedKey::Insert) if shift => Some(Action::Paste),
-            // Space arrives as Key::Character(" ") per keyboard-types spec.
-            // Handled by the Key::Character arm below (InsertChar(' ')).
-            // Caret navigation inside the query text.
-            Key::Named(NamedKey::ArrowLeft) => Some(Action::CursorLeft),
-            Key::Named(NamedKey::ArrowRight) => Some(Action::CursorRight),
-            // Home / End in Insert: caret to start / end of query. The list
-            // top / bottom motions live on Normal-mode keymap.
-            Key::Named(NamedKey::Home) => Some(Action::CursorHome),
-            Key::Named(NamedKey::End) => Some(Action::CursorEnd),
-            // Arrow-up / down still steer the result list so the user can
-            // type and pick without bouncing to Normal.
-            Key::Named(NamedKey::ArrowDown) => Some(Action::MoveDown(1)),
-            Key::Named(NamedKey::ArrowUp) => Some(Action::MoveUp(1)),
-            Key::Named(NamedKey::PageDown) => Some(Action::PageDown),
-            Key::Named(NamedKey::PageUp) => Some(Action::PageUp),
-            Key::Character(s) => {
-                let c = s.chars().next()?;
-                // Readline-style Ctrl-shortcuts on the query bar.
-                if ctrl {
-                    return match c {
-                        'a' => Some(Action::CursorHome),
-                        'e' => Some(Action::CursorEnd),
-                        'b' => Some(Action::CursorLeft),
-                        'f' => Some(Action::CursorRight),
-                        'w' => Some(Action::DeleteWordBack),
-                        'u' => Some(Action::DeleteToLineStart),
-                        'd' => Some(Action::DeleteForward),
-                        'p' => Some(Action::HistoryPrev),
-                        'n' => Some(Action::HistoryNext),
-                        'v' => Some(Action::Paste),
-                        _ => None,
-                    };
-                }
-                if s.chars().nth(1).is_some() {
-                    return Some(Action::InsertText(s.clone()));
-                }
-                Some(Action::InsertChar(c))
+        }
+        Key::Named(NamedKey::Backspace) => Some(Action::Backspace),
+        Key::Named(NamedKey::Delete) => Some(Action::DeleteForward),
+        Key::Named(NamedKey::Insert) if shift => Some(Action::Paste),
+        // Space arrives as Key::Character(" ") per keyboard-types spec.
+        // Handled by the Key::Character arm below (InsertChar(' ')).
+        // Caret navigation inside the query text.
+        Key::Named(NamedKey::ArrowLeft) => Some(Action::CursorLeft),
+        Key::Named(NamedKey::ArrowRight) => Some(Action::CursorRight),
+        // Home / End in Insert: caret to start / end of query. The list
+        // top / bottom motions live on Normal-mode keymap.
+        Key::Named(NamedKey::Home) => Some(Action::CursorHome),
+        Key::Named(NamedKey::End) => Some(Action::CursorEnd),
+        // Arrow-up / down still steer the result list so the user can
+        // type and pick without bouncing to Normal.
+        Key::Named(NamedKey::ArrowDown) => Some(Action::MoveDown(1)),
+        Key::Named(NamedKey::ArrowUp) => Some(Action::MoveUp(1)),
+        Key::Named(NamedKey::PageDown) => Some(Action::PageDown),
+        Key::Named(NamedKey::PageUp) => Some(Action::PageUp),
+        Key::Character(s) => {
+            let c = s.chars().next()?;
+            // Readline-style Ctrl-shortcuts on the query bar.
+            if ctrl {
+                return match c {
+                    'a' => Some(Action::CursorHome),
+                    'e' => Some(Action::CursorEnd),
+                    'b' => Some(Action::CursorLeft),
+                    'f' => Some(Action::CursorRight),
+                    'w' => Some(Action::DeleteWordBack),
+                    'u' => Some(Action::DeleteToLineStart),
+                    'd' => Some(Action::DeleteForward),
+                    'p' => Some(Action::HistoryPrev),
+                    'n' => Some(Action::HistoryNext),
+                    'v' => Some(Action::Paste),
+                    _ => None,
+                };
             }
-            _ => None,
-        },
+            if s.chars().nth(1).is_some() {
+                return Some(Action::InsertText(s.clone()));
+            }
+            Some(Action::InsertChar(c))
+        }
+        _ => None,
+    }
+}
 
-        VimMode::Normal => match key {
-            Key::Named(NamedKey::Escape) => {
-                state.count = None;
-                Some(Action::Cancel)
-            }
-            // Query-caret movement in Normal mode (vim `h`/`l` + arrows). `j`/`k`
-            // and Up/Down/Home/End stay list navigation in `normal_or_visual_key`.
-            Key::Named(NamedKey::ArrowLeft) => {
-                state.count = None;
-                Some(Action::CursorLeft)
-            }
-            Key::Named(NamedKey::ArrowRight) => {
-                state.count = None;
-                Some(Action::CursorRight)
-            }
-            Key::Character(s) if s.as_str() == "h" => {
-                state.count = None;
-                Some(Action::CursorLeft)
-            }
-            Key::Character(s) if s.as_str() == "l" => {
-                state.count = None;
-                Some(Action::CursorRight)
-            }
-            // Insert-entry motions (vim): `a` append, `A` append-end, `I`
-            // insert-start. `i` (insert before cursor) lives in the shared
-            // motion table below.
-            Key::Character(s) if s.as_str() == "a" => {
-                state.count = None;
-                Some(Action::AppendAfter)
-            }
-            Key::Character(s) if s.as_str() == "A" => {
-                state.count = None;
-                Some(Action::AppendEnd)
-            }
-            Key::Character(s) if s.as_str() == "I" => {
-                state.count = None;
-                Some(Action::InsertStart)
-            }
-            _ => normal_or_visual_key(state, key, ctrl),
-        },
+fn normal_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Option<Action> {
+    match key {
+        Key::Named(NamedKey::Escape) => {
+            state.count = None;
+            Some(Action::Cancel)
+        }
+        // Query-caret movement in Normal mode (vim `h`/`l` + arrows). `j`/`k`
+        // and Up/Down/Home/End stay list navigation in `normal_or_visual_key`.
+        Key::Named(NamedKey::ArrowLeft) => {
+            state.count = None;
+            Some(Action::CursorLeft)
+        }
+        Key::Named(NamedKey::ArrowRight) => {
+            state.count = None;
+            Some(Action::CursorRight)
+        }
+        Key::Character(s) if s.as_str() == "h" => {
+            state.count = None;
+            Some(Action::CursorLeft)
+        }
+        Key::Character(s) if s.as_str() == "l" => {
+            state.count = None;
+            Some(Action::CursorRight)
+        }
+        // Insert-entry motions (vim): `a` append, `A` append-end, `I`
+        // insert-start. `i` (insert before cursor) lives in the shared
+        // motion table below.
+        Key::Character(s) if s.as_str() == "a" => {
+            state.count = None;
+            Some(Action::AppendAfter)
+        }
+        Key::Character(s) if s.as_str() == "A" => {
+            state.count = None;
+            Some(Action::AppendEnd)
+        }
+        Key::Character(s) if s.as_str() == "I" => {
+            state.count = None;
+            Some(Action::InsertStart)
+        }
+        _ => normal_or_visual_key(state, key, ctrl),
     }
 }
 
 /// Shared keymap for Normal and Visual modes. Both interpret the same motion
 /// vocabulary (j/k/G/gg/arrows/count prefix); the mode-specific arms
-/// (Escape, `v`-to-start, `v`-to-end) are handled in `key_to_action`.
+/// (Escape, `v`-to-start, `v`-to-end) are handled in `normal_key` and
+/// `visual_key`.
 fn normal_or_visual_key(state: &mut PickerState, key: &Key, ctrl: bool) -> Option<Action> {
-    match key {
-        Key::Named(NamedKey::Enter) => Some(Action::Accept),
-        Key::Named(NamedKey::ArrowDown) => Some(Action::MoveDown(state.take_count())),
-        Key::Named(NamedKey::ArrowUp) => Some(Action::MoveUp(state.take_count())),
-        Key::Named(NamedKey::PageDown) => {
-            state.count = None;
-            Some(Action::PageDown)
-        }
-        Key::Named(NamedKey::PageUp) => {
-            state.count = None;
-            Some(Action::PageUp)
-        }
-        Key::Named(NamedKey::Home) => {
-            state.count = None;
-            Some(Action::Top)
-        }
-        Key::Named(NamedKey::End) => {
-            state.count = None;
-            Some(Action::Bottom)
-        }
-        Key::Character(s) => {
-            let c = s.chars().next()?;
-
-            if c.is_ascii_digit() && c != '0' {
+    if let Key::Character(s) = key {
+        let c = s.chars().next()?;
+        if c.is_ascii_digit() {
+            if c != '0' || state.count.is_some() {
                 state.push_count_digit(c.to_digit(10).unwrap());
-                return None;
             }
-            if c == '0' && state.count.is_none() {
-                return None;
-            }
-            if c == '0' {
-                state.push_count_digit(0);
-                return None;
-            }
-
-            match c {
-                'j' => {
-                    let n = state.take_count();
-                    Some(Action::MoveDown(n))
-                }
-                'k' => {
-                    let n = state.take_count();
-                    Some(Action::MoveUp(n))
-                }
-                'G' => {
-                    state.count = None;
-                    Some(Action::Bottom)
-                }
-                'g' => None,
-                'i' => {
-                    state.count = None;
-                    Some(Action::EnterInsert)
-                }
-                // `v` / `V` / `<C-v>` start Visual from Normal (and toggle
-                // off when already in Visual — handled at the call site).
-                'v' | 'V' => {
-                    state.count = None;
-                    Some(Action::EnterVisual)
-                }
-                '/' => {
-                    state.count = None;
-                    Some(Action::StartSearch)
-                }
-                ':' => {
-                    state.count = None;
-                    Some(Action::StartEx)
-                }
-                'd' if ctrl => {
-                    state.count = None;
-                    Some(Action::PageDown)
-                }
-                'u' if ctrl => {
-                    state.count = None;
-                    Some(Action::PageUp)
-                }
-                _ => {
-                    state.count = None;
-                    None
-                }
-            }
+            return None;
         }
-        _ => None,
     }
+
+    let action = match key {
+        Key::Named(NamedKey::Enter) => return Some(Action::Accept),
+        Key::Named(NamedKey::ArrowDown) => return Some(Action::MoveDown(state.take_count())),
+        Key::Named(NamedKey::ArrowUp) => return Some(Action::MoveUp(state.take_count())),
+        Key::Named(NamedKey::PageDown) => Some(Action::PageDown),
+        Key::Named(NamedKey::PageUp) => Some(Action::PageUp),
+        Key::Named(NamedKey::Home) => Some(Action::Top),
+        Key::Named(NamedKey::End) => Some(Action::Bottom),
+        Key::Character(s) => match s.chars().next()? {
+            'j' => return Some(Action::MoveDown(state.take_count())),
+            'k' => return Some(Action::MoveUp(state.take_count())),
+            'g' => return None,
+            'G' => Some(Action::Bottom),
+            'i' => Some(Action::EnterInsert),
+            // `v` / `V` / `<C-v>` start Visual from Normal (and toggle
+            // off when already in Visual — handled at the call site).
+            'v' | 'V' => Some(Action::EnterVisual),
+            '/' => Some(Action::StartSearch),
+            ':' => Some(Action::StartEx),
+            'd' if ctrl => Some(Action::PageDown),
+            'u' if ctrl => Some(Action::PageUp),
+            _ => None,
+        },
+        _ => return None,
+    };
+    state.count = None;
+    action
 }
 
 #[cfg(test)]
@@ -557,5 +518,59 @@ mod tests {
         s.vim_mode = VimMode::Insert;
         let a = key_to_action(&mut s, &Key::Named(NamedKey::Enter), false, false);
         assert_eq!(a, Some(Action::Accept));
+    }
+
+    #[test]
+    fn visual_5gj_keeps_count_and_moves_five() {
+        let mut s = make_state();
+        s.vim_mode = VimMode::Visual;
+        assert_eq!(
+            key_to_action(&mut s, &Key::Character("5".into()), false, false),
+            None
+        );
+        assert_eq!(s.count, Some(5));
+        assert_eq!(
+            key_to_action(&mut s, &Key::Character("g".into()), false, false),
+            None
+        );
+        assert_eq!(s.count, Some(5));
+        assert_eq!(
+            key_to_action(&mut s, &Key::Character("j".into()), false, false),
+            Some(Action::MoveDown(5))
+        );
+        assert_eq!(s.count, None);
+    }
+
+    #[test]
+    fn enter_keeps_count_prefix() {
+        let mut s = make_state();
+        assert_eq!(
+            key_to_action(&mut s, &Key::Character("5".into()), false, false),
+            None
+        );
+        assert_eq!(
+            key_to_action(&mut s, &Key::Named(NamedKey::Enter), false, false),
+            Some(Action::Accept)
+        );
+        assert_eq!(s.count, Some(5));
+    }
+
+    #[test]
+    fn unbound_char_clears_count_prefix() {
+        let mut s = make_state();
+        assert_eq!(
+            key_to_action(&mut s, &Key::Character("5".into()), false, false),
+            None
+        );
+        assert_eq!(s.count, Some(5));
+        assert_eq!(
+            key_to_action(&mut s, &Key::Character("x".into()), false, false),
+            None
+        );
+        assert_eq!(s.count, None);
+        assert_eq!(
+            key_to_action(&mut s, &Key::Character("j".into()), false, false),
+            Some(Action::MoveDown(1))
+        );
     }
 }
