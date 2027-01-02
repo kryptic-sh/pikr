@@ -449,3 +449,23 @@ fn pikr_command_lets_caller_env_overrides_win() {
         Some(&None)
     );
 }
+
+#[test]
+fn sway_config_configures_headless_output_without_exec_or_sleep() {
+    let dir = tempfile::tempdir().unwrap();
+    let cfg_path = support::sway::write_config(dir.path());
+    assert_eq!(cfg_path, dir.path().join("sway-config"));
+
+    let contents = std::fs::read_to_string(&cfg_path).unwrap();
+    assert!(
+        contents.contains("output HEADLESS-1 "),
+        "sway config must configure HEADLESS-1; got:\n{contents}"
+    );
+    assert!(
+        !contents.lines().any(|line| {
+            let trimmed = line.trim_start();
+            trimmed.starts_with("exec") || trimmed.contains("sleep")
+        }),
+        "sway config must not launch detached sleep processes; got:\n{contents}"
+    );
+}

@@ -165,13 +165,13 @@ fn rand_suffix() -> u32 {
     SEQ.fetch_add(1, Ordering::Relaxed)
 }
 
-fn write_config(runtime_dir: &Path) -> PathBuf {
+/// Write the headless sway config into `runtime_dir` and return its path.
+///
+/// Only configures the headless output; no `exec` client is launched because
+/// sway detaches `exec` children and `Drop for Sway` only signals sway.
+pub fn write_config(runtime_dir: &Path) -> PathBuf {
     let cfg = runtime_dir.join("sway-config");
-    std::fs::write(
-        &cfg,
-        "output HEADLESS-1 mode 800x600\nexec sleep infinity\n",
-    )
-    .expect("write sway config");
+    std::fs::write(&cfg, "output HEADLESS-1 mode 800x600\n").expect("write sway config");
     cfg
 }
 
