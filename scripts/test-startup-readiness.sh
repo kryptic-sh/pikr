@@ -19,8 +19,8 @@ Options:
 
 Environment:
   PIKR_BIN          Explicit binary to test (default: build current source)
-  WTYPE_BIN         wtype executable (default: wtype)
-  TIMEOUT_BIN       timeout executable (default: timeout)
+  PIKR_WTYPE_BIN    wtype executable (default: wtype)
+  PIKR_TIMEOUT_BIN  timeout executable (default: timeout)
   PIKR_FOCUS_ATTEMPTS        Polls for the focus marker, 10 ms apart
                              (default: (--delay + 1) * 100)
   PIKR_FOCUS_NUDGE_ATTEMPT   Poll at which the headless-compositor F12 nudge
@@ -79,6 +79,15 @@ if [[ ! "$e2e_delay" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
   exit 2
 fi
 
+if [[ -n "${WTYPE_BIN+x}" ]]; then
+  printf 'error: WTYPE_BIN has been renamed to PIKR_WTYPE_BIN\n' >&2
+  exit 2
+fi
+if [[ -n "${TIMEOUT_BIN+x}" ]]; then
+  printf 'error: TIMEOUT_BIN has been renamed to PIKR_TIMEOUT_BIN\n' >&2
+  exit 2
+fi
+
 if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
   printf 'error: WAYLAND_DISPLAY is not set; run inside an isolated headless Wayland compositor (e.g. WLR_BACKENDS=headless sway) with scratch XDG_STATE_HOME and XDG_CACHE_HOME\n' >&2
   exit 2
@@ -86,8 +95,8 @@ fi
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo_root=$(cd -- "$script_dir/.." && pwd)
-wtype_bin="${WTYPE_BIN:-wtype}"
-timeout_bin="${TIMEOUT_BIN:-timeout}"
+wtype_bin="${PIKR_WTYPE_BIN:-wtype}"
+timeout_bin="${PIKR_TIMEOUT_BIN:-timeout}"
 
 if [[ -n "${PIKR_BIN:-}" ]]; then
   pikr_bin="$PIKR_BIN"

@@ -8,6 +8,12 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Breaking
+
+- `scripts/test-startup-readiness.sh` now reads `PIKR_WTYPE_BIN` and
+  `PIKR_TIMEOUT_BIN` instead of `WTYPE_BIN` and `TIMEOUT_BIN`, and exits 2 if
+  either old variable is set.
+
 ### Changed
 
 - Accepting an entry now hides the window, tears down the GPU and shell, and

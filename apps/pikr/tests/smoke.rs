@@ -230,8 +230,10 @@ mod startup_readiness_script {
             .args(["--delay", "0.500"])
             .args(extra_args)
             .env("WAYLAND_DISPLAY", "test")
+            .env_remove("WTYPE_BIN")
+            .env_remove("TIMEOUT_BIN")
             .env("PIKR_BIN", pikr)
-            .env("WTYPE_BIN", wtype)
+            .env("PIKR_WTYPE_BIN", wtype)
             .env("PIKR_TEST_TRIGGER", trigger)
             .env("PIKR_TEST_PID", &pid_log)
             .env("PIKR_TEST_WTYPE_ARGS", &args_log);
@@ -349,6 +351,36 @@ mod startup_readiness_script {
         assert!(!out.process.status.success());
         assert!(String::from_utf8_lossy(&out.process.stderr).contains("wtype could not send"));
         assert_eq!(out.wtype_args, "-k F12 -k Return\n");
+    }
+
+    #[test]
+    fn startup_script_refuses_old_unprefixed_env_vars() {
+        let dir = tempfile::tempdir().unwrap();
+        let pikr = dir.path().join("pikr");
+        executable(&pikr, "#!/usr/bin/env bash\nexit 0\n");
+        for (old, new) in [
+            ("WTYPE_BIN", "PIKR_WTYPE_BIN"),
+            ("TIMEOUT_BIN", "PIKR_TIMEOUT_BIN"),
+        ] {
+            let mut command = Command::new("bash");
+            command
+                .arg(script())
+                .env("WAYLAND_DISPLAY", "pikr-test-nonexistent")
+                .env("PIKR_BIN", &pikr)
+                .env_remove("WTYPE_BIN")
+                .env_remove("TIMEOUT_BIN")
+                .env(old, "/nonexistent");
+            let out = bounded_output(command);
+            assert_eq!(
+                out.status.code(),
+                Some(2),
+                "{old} must exit 2; stderr:\n{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            assert!(stderr.contains(old), "{old}: {stderr}");
+            assert!(stderr.contains(new), "{old}: {stderr}");
+        }
     }
 
     #[test]
