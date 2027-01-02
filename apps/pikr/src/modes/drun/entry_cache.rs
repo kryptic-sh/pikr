@@ -256,7 +256,7 @@ mod tests {
     // ── Cache helpers ─────────────────────────────────────────────────────────
 
     #[test]
-    fn write_then_load_roundtrip() {
+    fn write_then_load_round_trips_entries() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("drun-cache.toml");
 
