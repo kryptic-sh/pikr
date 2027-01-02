@@ -18,6 +18,7 @@ use crate::ui::view::{
 };
 use crcbl_app::backend::GpuBackend;
 use crcbl_shell::{
+    ButtonState,
     HeadlessShell,
     KeyCode,
     Modifiers as ShellModifiers,
