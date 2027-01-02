@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.12.0] - 2027-01-02
+
 ### Breaking
 
 - Dropped the `--query`, `--prefill`, and `--input-text` aliases for `--filter`
@@ -33,6 +35,11 @@ and this project adheres to
 - Switching modes with `:` no longer loses calc's locale separators and exchange
   rates, empties `:dmenu` after leaving a dmenu list, or drops `:drun`, `:run`
   and `:ssh` on Windows.
+
+### Security
+
+- The dependency lock now uses `zbus 5.19.3` and `zvariant 5.15.3`, resolving
+  `RUSTSEC-2026-0740`, `RUSTSEC-2026-0741`, and `RUSTSEC-2026-0752`.
 
 ## [0.11.0] - 2026-12-23
 
@@ -1740,7 +1747,8 @@ and this project adheres to
 - Verbose frame-callback / redraw-tick `log::debug!` traces in the winit fork —
   they were diagnostic for the Epic 4 hang, no longer load-bearing.
 
-[Unreleased]: https://github.com/kryptic-sh/pikr/compare/v0.11.0...main
+[Unreleased]: https://github.com/kryptic-sh/pikr/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/kryptic-sh/pikr/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/kryptic-sh/pikr/compare/v0.10.5...v0.11.0
 [0.10.5]: https://github.com/kryptic-sh/pikr/compare/v0.10.4...v0.10.5
 [0.10.4]: https://github.com/kryptic-sh/pikr/compare/v0.10.3...v0.10.4
