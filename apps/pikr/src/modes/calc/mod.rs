@@ -185,7 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn arithmetic_and_precedence() {
+    fn arithmetic_follows_operator_precedence() {
         assert_eq!(out("2 + 2").as_deref(), Some("4"));
         assert_eq!(out("10 * 5 - 3").as_deref(), Some("47"));
         assert_eq!(out("7/2").as_deref(), Some("3.5"));
@@ -202,7 +202,7 @@ mod tests {
     }
 
     #[test]
-    fn calculator_notation() {
+    fn calculator_notation_evaluates() {
         assert_eq!(out("5 × 3").as_deref(), Some("15"));
         assert_eq!(out("6 ÷ 4").as_deref(), Some("1.5"));
         assert_eq!(out("5 − 3").as_deref(), Some("2"));
@@ -218,7 +218,7 @@ mod tests {
     }
 
     #[test]
-    fn constants_and_functions_by_their_plain_names() {
+    fn constants_and_functions_evaluate_by_name() {
         assert_eq!(out("pi").as_deref(), Some("3.1415926535897932385"));
         assert_eq!(out("2π").as_deref(), Some("6.2831853071795864769"));
         assert_eq!(out("e").as_deref(), Some("2.7182818284590452354"));
