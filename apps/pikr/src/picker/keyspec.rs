@@ -263,7 +263,7 @@ mod tests {
     }
 
     #[test]
-    fn named_key_with_modifier() {
+    fn named_key_matches_exact_modifiers() {
         let spec: KeySpec = "Shift+Delete".parse().unwrap();
         let del = Key::Named(NamedKey::Delete);
         assert!(spec.matches(&del, mods(false, true, false, false)));
@@ -290,13 +290,13 @@ mod tests {
     }
 
     #[test]
-    fn shifted_char_delivered_uppercase() {
+    fn shift_spec_matches_uppercase_character() {
         let spec: KeySpec = "Shift+x".parse().unwrap();
         assert!(spec.matches(&Key::Character("X".into()), mods(false, true, false, false)));
     }
 
     #[test]
-    fn modifier_names_and_case() {
+    fn modifier_names_parse_case_insensitively() {
         let a: KeySpec = "control+alt+super+k".parse().unwrap();
         let b: KeySpec = "CTRL+ALT+META+K".parse().unwrap();
         assert_eq!(a, b);
@@ -304,7 +304,7 @@ mod tests {
     }
 
     #[test]
-    fn function_keys() {
+    fn function_keys_parse_to_named_keys() {
         let f2: KeySpec = "F2".parse().unwrap();
         assert!(f2.matches(&Key::Named(NamedKey::F2), m(NONE)));
         assert!("F13".parse::<KeySpec>().is_err());
@@ -312,7 +312,7 @@ mod tests {
     }
 
     #[test]
-    fn plus_as_the_key() {
+    fn plus_parses_as_key_and_matches_shifted_press() {
         // A US keyboard types `+` as Shift+`=`, so the press carries Shift.
         let plus = Key::Character("+".into());
         let spec: KeySpec = "Ctrl++".parse().unwrap();
@@ -349,7 +349,7 @@ mod tests {
     }
 
     #[test]
-    fn overlapping_specs() {
+    fn overlapping_specs_detect_shared_key_presses() {
         let spec = |s: &str| s.parse::<KeySpec>().unwrap();
         assert!(spec("Ctrl+d").overlaps(&spec("ctrl+D")));
         assert!(!spec("Ctrl+d").overlaps(&spec("Ctrl+Shift+d")));
@@ -374,7 +374,7 @@ mod tests {
     }
 
     #[test]
-    fn space_alias() {
+    fn space_alias_matches_space_character() {
         let spec: KeySpec = "Alt+Space".parse().unwrap();
         assert!(spec.matches(&Key::Character(" ".into()), mods(false, false, true, false)));
     }
@@ -392,14 +392,14 @@ mod tests {
     }
 
     #[test]
-    fn kb_custom_without_prompt() {
+    fn kb_custom_parses_without_confirm_prompt() {
         let b: KbCustom = "Shift+Delete".parse().unwrap();
         assert_eq!(b.key, "Shift+Delete".parse().unwrap());
         assert_eq!(b.confirm, None);
     }
 
     #[test]
-    fn kb_custom_with_prompt() {
+    fn kb_custom_parses_with_confirm_prompt() {
         let b: KbCustom = "Right=Forget?".parse().unwrap();
         assert!(b.key.is_named(NamedKey::ArrowRight));
         assert_eq!(b.confirm.as_deref(), Some("Forget?"));
@@ -412,7 +412,7 @@ mod tests {
     }
 
     #[test]
-    fn kb_custom_equals_as_the_key() {
+    fn kb_custom_allows_modified_equals_as_key() {
         // A bare `=` would shadow typing; the split must still find the key.
         let bare = "==Delete?".parse::<KbCustom>().unwrap_err();
         assert!(bare.contains("`=` would shadow typing"), "{bare}");
@@ -427,7 +427,7 @@ mod tests {
     }
 
     #[test]
-    fn kb_custom_plus_as_the_key_with_a_prompt() {
+    fn kb_custom_allows_plus_as_key_with_prompt() {
         let b: KbCustom = "Alt++=Sure?".parse().unwrap();
         assert!(
             b.key
