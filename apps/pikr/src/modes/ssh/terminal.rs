@@ -210,13 +210,13 @@ mod tests {
     }
 
     #[test]
-    fn pwsh_args_use_noexist_command() {
+    fn pwsh_args_use_no_exit_command() {
         let args = build_terminal_args("pwsh.exe", &["myserver".to_owned()]);
         assert_eq!(args, vec!["-NoExit", "-Command", "ssh 'myserver'"]);
     }
 
     #[test]
-    fn powershell_args_use_noexist_command() {
+    fn powershell_args_use_no_exit_command() {
         let args = build_terminal_args("powershell.exe", &["myserver".to_owned()]);
         assert_eq!(args, vec!["-NoExit", "-Command", "ssh 'myserver'"]);
     }
@@ -348,7 +348,7 @@ mod tests {
     }
 
     #[test]
-    fn probe_path_like_name_directly() {
+    fn path_like_tool_name_is_probed_directly() {
         // An absolute $TERMINAL value is probed as a path, not via PATH.
         let dir = tempfile::tempdir().unwrap();
         let tool = dir.path().join("direct-tool");
