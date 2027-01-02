@@ -11,6 +11,7 @@ use crcbl_ui::tree::{
 use glam::Vec2;
 
 use super::query_line::query;
+use crate::picker::app_state::AppState;
 use crate::picker::query_text::{
     empty_state_text,
     mask_password,
@@ -139,7 +140,6 @@ impl View {
         let app = &session.app;
         let picker = &app.picker;
         self.scroll_to_selection(ui, picker.selected, &picker.query, app.matches.is_empty());
-        let mut clicked = None;
         // Split before masking: the cursor is a byte offset into the real
         // text.
         let preedit = &self.preedit.text;
@@ -159,111 +159,113 @@ impl View {
         } else {
             (composing, Default::default())
         };
+        let mut clicked = None;
         ui.block(".panel", &[], |ui| {
-            ui.block(".input-row", &[], |ui| {
-                let prompt = if app.prompt.is_empty() {
-                    ">".to_string()
-                } else {
-                    format!("{}:", app.prompt)
-                };
-                ui.span(".prompt", prompt.as_str(), &[]);
-                let shown = mask_password(app.password, &picker.query);
-                self.caret = query(
-                    ui,
-                    &self.query_font,
-                    &shown,
-                    picker.query_cursor,
-                    picker.vim_mode,
-                    self.blink_on,
-                    &query_preedit,
-                );
-            });
-
-            // -P and --lines 0 are bare prompts: no list under them.
-            if !app.lists_rows() {
-                self.list = None;
-            } else if let Some(text) = &session.loading {
-                ui.block(".loading", &[], |ui| {
-                    ui.span(".loading-text", text.as_str(), &[]);
-                });
-            } else {
-                ui.block(".results", &[], |ui| {
-                    if app.matches.is_empty() {
-                        self.list = None;
-                        ui.block(".empty-row", &[], |ui| {
-                            let text = empty_state_text(&picker.query);
-                            ui.span(".empty-row-text", text.as_str(), &[]);
-                            ui.block(".spacer", &[], |_| {});
-                            confirm_card(ui, session);
-                        });
-                        return;
-                    }
-                    // Selected for screen readers: the row Return accepts.
-                    let list = ui.selectable_list(
-                        "#results",
-                        app.matches.len(),
-                        ROW_PITCH as f32,
-                        Some(picker.selected),
-                        |ui, mi| {
-                            let row = result_row(ui, session, mi, icons, atlas);
-                            if row {
-                                clicked = Some(mi);
-                            }
-                        },
-                    );
-                    self.list = Some(list.key);
-                    ui.scrollbar("#results-bar", list.key);
-                });
-            }
-
-            // -P never opens the `:` prompt, so its bar is left out too.
-            if !app.password {
-                ui.block(".ex-bar", &[], |ui| {
-                    if let Some(buf) = &picker.ex_buf {
-                        let line = format!(":{buf}");
-                        let end = line.chars().count();
-                        // The input method composes at whichever caret is
-                        // taking keys, so it follows this one while open.
-                        self.caret = query(
-                            ui,
-                            &self.query_font,
-                            &line,
-                            end,
-                            VimMode::Insert,
-                            self.blink_on,
-                            &ex_preedit,
-                        );
-                    }
-                });
-            }
-
-            ui.block(".status-bar", &[], |ui| {
-                let (chip, label) = match picker.vim_mode {
-                    VimMode::Insert => (".mode-chip.insert", "INSERT"),
-                    VimMode::Normal => (".mode-chip.normal", "NORMAL"),
-                    VimMode::Visual => (".mode-chip.visual", "VISUAL"),
-                };
-                ui.span(chip, label, &[]);
-                let mode_name = if app.password {
-                    "password".to_string()
-                } else {
-                    app.cli_mode.key()
-                };
-                ui.span(".mode-name", mode_name.as_str(), &[]);
-                ui.block(".spacer", &[], |_| {});
-                if !app.lists_rows() {
-                    return;
-                }
-                let total = app.matches.len();
-                let count = if total == 0 {
-                    "0/0".to_string()
-                } else {
-                    format!("{}/{}", picker.selected + 1, total)
-                };
-                ui.span(".count-chip", count.as_str(), &[]);
-            });
+            self.input_row(ui, app, &query_preedit);
+            clicked = self.result_list(ui, session, icons, atlas);
+            self.ex_bar(ui, app, &ex_preedit);
+            status_bar(ui, app);
         });
         clicked
+    }
+
+    /// The prompt and query input row.
+    fn input_row(&mut self, ui: &mut Ui, app: &AppState, preedit: &[String; 2]) {
+        let picker = &app.picker;
+        ui.block(".input-row", &[], |ui| {
+            let prompt = if app.prompt.is_empty() {
+                ">".to_string()
+            } else {
+                format!("{}:", app.prompt)
+            };
+            ui.span(".prompt", prompt.as_str(), &[]);
+            let shown = mask_password(app.password, &picker.query);
+            self.caret = query(
+                ui,
+                &self.query_font,
+                &shown,
+                picker.query_cursor,
+                picker.vim_mode,
+                self.blink_on,
+                preedit,
+            );
+        });
+    }
+
+    /// The ranked result list, loading banner, or empty-state row. Returns
+    /// the result row clicked this frame, if any.
+    fn result_list(
+        &mut self,
+        ui: &mut Ui,
+        session: &Session,
+        icons: &mut Icons,
+        atlas: &mut ImageAtlas,
+    ) -> Option<usize> {
+        let app = &session.app;
+        let picker = &app.picker;
+        let mut clicked = None;
+        // -P and --lines 0 are bare prompts: no list under them.
+        if !app.lists_rows() {
+            self.list = None;
+        } else if let Some(text) = &session.loading {
+            ui.block(".loading", &[], |ui| {
+                ui.span(".loading-text", text.as_str(), &[]);
+            });
+        } else {
+            ui.block(".results", &[], |ui| {
+                if app.matches.is_empty() {
+                    self.list = None;
+                    ui.block(".empty-row", &[], |ui| {
+                        let text = empty_state_text(&picker.query);
+                        ui.span(".empty-row-text", text.as_str(), &[]);
+                        ui.block(".spacer", &[], |_| {});
+                        confirm_card(ui, session);
+                    });
+                    return;
+                }
+                // Selected for screen readers: the row Return accepts.
+                let list = ui.selectable_list(
+                    "#results",
+                    app.matches.len(),
+                    ROW_PITCH as f32,
+                    Some(picker.selected),
+                    |ui, mi| {
+                        let row = result_row(ui, session, mi, icons, atlas);
+                        if row {
+                            clicked = Some(mi);
+                        }
+                    },
+                );
+                self.list = Some(list.key);
+                ui.scrollbar("#results-bar", list.key);
+            });
+        }
+        clicked
+    }
+
+    /// The `:` command bar beneath the results.
+    fn ex_bar(&mut self, ui: &mut Ui, app: &AppState, preedit: &[String; 2]) {
+        let picker = &app.picker;
+        // -P never opens the `:` prompt, so its bar is left out too.
+        if !app.password {
+            ui.block(".ex-bar", &[], |ui| {
+                if let Some(buf) = &picker.ex_buf {
+                    let line = format!(":{buf}");
+                    let end = line.chars().count();
+                    // The input method composes at whichever caret is
+                    // taking keys, so it follows this one while open.
+                    self.caret = query(
+                        ui,
+                        &self.query_font,
+                        &line,
+                        end,
+                        VimMode::Insert,
+                        self.blink_on,
+                        preedit,
+                    );
+                }
+            });
+        }
     }
 
     /// The caret's rectangle in logical pixels, as last frame laid it out.
@@ -303,6 +305,36 @@ impl View {
         };
         ui.set_scroll_offset_of(list, Vec2::new(0.0, next as f32));
     }
+}
+
+/// The bottom status bar: vim mode chip, picker mode name, and match count.
+fn status_bar(ui: &mut Ui, app: &AppState) {
+    let picker = &app.picker;
+    ui.block(".status-bar", &[], |ui| {
+        let (chip, label) = match picker.vim_mode {
+            VimMode::Insert => (".mode-chip.insert", "INSERT"),
+            VimMode::Normal => (".mode-chip.normal", "NORMAL"),
+            VimMode::Visual => (".mode-chip.visual", "VISUAL"),
+        };
+        ui.span(chip, label, &[]);
+        let mode_name = if app.password {
+            "password".to_string()
+        } else {
+            app.cli_mode.key()
+        };
+        ui.span(".mode-name", mode_name.as_str(), &[]);
+        ui.block(".spacer", &[], |_| {});
+        if !app.lists_rows() {
+            return;
+        }
+        let total = app.matches.len();
+        let count = if total == 0 {
+            "0/0".to_string()
+        } else {
+            format!("{}/{}", picker.selected + 1, total)
+        };
+        ui.span(".count-chip", count.as_str(), &[]);
+    });
 }
 
 /// Result row `mi`. Returns whether it was clicked.
