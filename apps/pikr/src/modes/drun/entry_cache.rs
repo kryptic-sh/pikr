@@ -1,7 +1,7 @@
 //! On-disk cache for Unix drun entries.
 
 use super::Entry;
-use super::unix_impl::{
+use super::desktop_entries::{
     Listed,
     ShowIf,
 };
@@ -227,7 +227,7 @@ pub fn write_cache(
 
 #[cfg(test)]
 mod tests {
-    use super::super::unix_impl::{
+    use super::super::desktop_entries::{
         Listed,
         ShowIf,
     };

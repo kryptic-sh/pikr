@@ -109,8 +109,8 @@ scratch `XDG_CACHE_HOME`, `XDG_STATE_HOME`, and `XDG_CONFIG_HOME` directories.
 - Only history and frecency saves additionally take
   `state_file::with_state_lock`.
 - The calc rates cache (`modes::calc::rates::write_atomically`) and the Windows
-  icon cache (`modes::drun::icons_windows::write_icon`) use their own
-  rename-only writers.
+  icon cache (`modes::drun::shell_icons::write_icon`) use their own rename-only
+  writers.
 
 ## calc
 

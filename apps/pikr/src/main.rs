@@ -13,7 +13,7 @@ use clap::Parser;
 use pikr::{
     app,
     cli,
-    console_attach,
+    console,
 };
 
 fn main() -> Result<()> {
@@ -22,8 +22,8 @@ fn main() -> Result<()> {
     // Re-attach to the parent shell's console on Windows so `--version`,
     // `--help`, dmenu emit, and panic output reach the calling process.
     // No-op when launched from Explorer / Scoop shim (no parent console) and
-    // on all non-Windows targets. See `console_attach.rs` for the rationale.
-    console_attach::attach_parent_console();
+    // on all non-Windows targets. See `console.rs` for the rationale.
+    console::attach_parent_console();
 
     // Logs go to stderr so stdout stays exclusively the picker payload
     // (the dmenu-style emit). Without this, every trace line would end up in

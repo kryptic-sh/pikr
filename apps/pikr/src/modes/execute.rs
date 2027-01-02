@@ -151,7 +151,7 @@ fn spawn_detached(program: &str, args: &[String]) -> Result<()> {
     // terminals, pwsh and cmd) reading end-of-file and closing; spawned with
     // no console and no handles, it opens a console of its own.
     #[cfg(windows)]
-    let spawned = crate::console_attach::without_console(|| command.spawn());
+    let spawned = crate::console::without_console(|| command.spawn());
     #[cfg(not(windows))]
     let spawned = command.spawn();
     spawned.with_context(|| format!("spawn {program}"))?;

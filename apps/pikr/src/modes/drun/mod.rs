@@ -3,7 +3,7 @@
 //! - Unix: parses XDG `.desktop` files via `freedesktop-desktop-entry`,
 //!   including Flatpak's exported ones (see `crate::flatpak`).
 //! - Windows: enumerates `shell:AppsFolder`, the list behind Start's "All
-//!   apps" (see `windows_impl.rs`). Icons are extracted through the shell,
+//!   apps" (see `apps_folder.rs`). Icons are extracted through the shell,
 //!   rasterised as PNG, and cached under `%LOCALAPPDATA%\pikr\icon-cache\`.
 //! - Other targets: returns an empty list.
 
@@ -14,21 +14,21 @@ use super::{
 use anyhow::Result;
 
 #[cfg(unix)]
+mod desktop_entries;
+#[cfg(unix)]
 mod entry_cache;
 #[cfg(unix)]
 mod exec_line;
-#[cfg(unix)]
-mod unix_impl;
 
 // Win32 icon-extraction helper — only compiled and linked on Windows.
 #[cfg(windows)]
-mod icons_windows;
+mod shell_icons;
 
 #[cfg(windows)]
-mod windows_impl;
+mod apps_folder;
 
 #[cfg(windows)]
-pub use windows_impl::launch;
+pub use apps_folder::launch;
 
 // The `.desktop` `Exec=` parser, for tests and the fuzz targets.
 #[cfg(unix)]
@@ -47,10 +47,10 @@ pub struct Drun {
 impl Mode for Drun {
     fn collect(&mut self) -> Result<Vec<Entry>> {
         #[cfg(unix)]
-        return unix_impl::collect();
+        return desktop_entries::collect();
         #[cfg(windows)]
         {
-            let (entries, redraws) = windows_impl::collect()?;
+            let (entries, redraws) = apps_folder::collect()?;
             self.redraws = redraws;
             Ok(entries)
         }

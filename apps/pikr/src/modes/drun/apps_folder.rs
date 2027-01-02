@@ -25,7 +25,7 @@
 //! at the file its icon will be cached in, and the background enumeration
 //! extracts them. A row draws its icon once the file lands.
 
-use super::icons_windows;
+use super::shell_icons;
 use crate::modes::com::ComApartment;
 use crate::modes::{
     Entry,
@@ -247,8 +247,8 @@ fn enumerate(icons: IconPass, landed: &dyn Fn()) -> Result<Vec<App>> {
         .into_iter()
         .map(|(label, id, item)| {
             let icon = match icons {
-                IconPass::Extract => icons_windows::icon_for_app(&item, &id).inspect(|_| landed()),
-                IconPass::Deferred => icons_windows::icon_cache_path(&id),
+                IconPass::Extract => shell_icons::icon_for_app(&item, &id).inspect(|_| landed()),
+                IconPass::Deferred => shell_icons::icon_cache_path(&id),
             };
             let icon = icon.map(|path| path.to_string_lossy().into_owned());
             App { label, id, icon }
@@ -300,7 +300,7 @@ fn write_cache(path: &Path, apps: &[App]) -> std::io::Result<()> {
         apps: apps.to_vec(),
     })
     .map_err(std::io::Error::other)?;
-    icons_windows::write_atomically(path, text.as_bytes())
+    shell_icons::write_atomically(path, text.as_bytes())
 }
 
 /// Whether an AppsFolder item is a program to list, as opposed to a document,

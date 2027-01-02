@@ -8,7 +8,7 @@
 pub mod app;
 pub mod cli;
 pub mod config;
-pub mod console_attach;
+pub mod console;
 #[cfg(unix)]
 pub(crate) mod flatpak;
 pub mod modes;
