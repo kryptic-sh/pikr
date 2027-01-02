@@ -29,8 +29,32 @@ pub struct Sway {
     /// `XDG_STATE_HOME` for pikr under test (isolated from the developer's
     /// real `~/.local/state`).
     pub state_dir: PathBuf,
+    /// `XDG_CACHE_HOME` for pikr under test (isolated from the developer's
+    /// real `~/.cache`).
+    pub cache_dir: PathBuf,
     /// `WAYLAND_DISPLAY` socket name (e.g. `"wayland-1"`).
     pub display: String,
+}
+
+/// Wayland session identity and isolated XDG directories for a [`Sway`]
+/// fixture.
+pub struct SessionEnv<'a> {
+    pub runtime_dir: &'a Path,
+    pub config_dir: &'a Path,
+    pub state_dir: &'a Path,
+    pub cache_dir: &'a Path,
+    pub display: &'a str,
+}
+
+/// Isolate `cmd` to the Wayland session at `runtime_dir` / `display`,
+/// clearing desktop environment variables so libwayland or fallback paths
+/// cannot reach a live session.
+pub fn apply_session_env(cmd: &mut Command, runtime_dir: &Path, display: &str) {
+    cmd.env("XDG_RUNTIME_DIR", runtime_dir)
+        .env("WAYLAND_DISPLAY", display)
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_SOCKET")
+        .env_remove("DBUS_SESSION_BUS_ADDRESS");
 }
 
 impl Sway {
@@ -40,8 +64,10 @@ impl Sway {
         let runtime_dir = tempdir();
         let config_dir = runtime_dir.join("config");
         let state_dir = runtime_dir.join("state");
+        let cache_dir = runtime_dir.join("cache");
         std::fs::create_dir_all(&config_dir).expect("create config dir");
         std::fs::create_dir_all(&state_dir).expect("create state dir");
+        std::fs::create_dir_all(&cache_dir).expect("create cache dir");
         let config_path = write_config(&runtime_dir);
 
         let child = Command::new("sway")
@@ -71,19 +97,21 @@ impl Sway {
             runtime_dir,
             config_dir,
             state_dir,
+            cache_dir,
             display,
         }
     }
 
-    /// Returns env vars that child processes need to connect to this session.
-    pub fn env_vars(&self) -> [(&'static str, String); 2] {
-        [
-            (
-                "XDG_RUNTIME_DIR",
-                self.runtime_dir.to_str().unwrap().to_owned(),
-            ),
-            ("WAYLAND_DISPLAY", self.display.clone()),
-        ]
+    /// Returns the session identity and isolated XDG directories for this
+    /// fixture.
+    pub fn session_env(&self) -> SessionEnv<'_> {
+        SessionEnv {
+            runtime_dir: &self.runtime_dir,
+            config_dir: &self.config_dir,
+            state_dir: &self.state_dir,
+            cache_dir: &self.cache_dir,
+            display: &self.display,
+        }
     }
 }
 
@@ -150,6 +178,17 @@ fn write_config(runtime_dir: &Path) -> PathBuf {
 /// How long the held keyboard's wtype sleeps: longer than any test runs.
 const KEYBOARD_HOLD_MS: &str = "3600000";
 
+/// Build the `wtype` command that holds a virtual keyboard on the seat until
+/// the session ends.
+pub fn hold_keyboard_command(runtime_dir: &Path, display: &str) -> Command {
+    let mut cmd = Command::new("wtype");
+    cmd.args(["-s", KEYBOARD_HOLD_MS, "-m", "shift"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    apply_session_env(&mut cmd, runtime_dir, display);
+    cmd
+}
+
 /// Starts a wtype that only sleeps, so its virtual keyboard stays on the
 /// seat until the session ends. Headless sway has no keyboard of its own:
 /// without this the seat's only keyboard is each test's short-lived wtype,
@@ -158,12 +197,7 @@ const KEYBOARD_HOLD_MS: &str = "3600000";
 /// pikr mapped thus closed pikr before the retry could type again.
 /// Releasing shift after the sleep presses nothing.
 fn hold_keyboard(runtime_dir: &Path, display: &str) -> Child {
-    Command::new("wtype")
-        .args(["-s", KEYBOARD_HOLD_MS, "-m", "shift"])
-        .env("XDG_RUNTIME_DIR", runtime_dir)
-        .env("WAYLAND_DISPLAY", display)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
+    hold_keyboard_command(runtime_dir, display)
         .spawn()
         .expect("failed to spawn wtype — is wtype installed?")
 }

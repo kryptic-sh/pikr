@@ -304,3 +304,148 @@ fn gpu_choice_is_saved_once_and_never_for_a_chosen_launch() {
     assert!(stderr.contains("saved_choice=Stale"), "stderr:\n{stderr}");
     assert_eq!(std::fs::read_to_string(&saved).unwrap(), choice);
 }
+
+// ── Harness environment isolation ────────────────────────────────────────────
+
+fn env_map(
+    cmd: &std::process::Command,
+) -> std::collections::HashMap<&std::ffi::OsStr, Option<&std::ffi::OsStr>> {
+    cmd.get_envs().collect()
+}
+
+fn assert_session_env_isolated(
+    cmd: &std::process::Command,
+    runtime_dir: &std::path::Path,
+    display: &str,
+) {
+    use std::ffi::OsStr;
+
+    let envs = env_map(cmd);
+    assert_eq!(envs.get(OsStr::new("DISPLAY")), Some(&None));
+    assert_eq!(envs.get(OsStr::new("WAYLAND_SOCKET")), Some(&None));
+    assert_eq!(
+        envs.get(OsStr::new("DBUS_SESSION_BUS_ADDRESS")),
+        Some(&None)
+    );
+    assert_eq!(
+        envs.get(OsStr::new("XDG_RUNTIME_DIR")),
+        Some(&Some(runtime_dir.as_os_str()))
+    );
+    assert_eq!(
+        envs.get(OsStr::new("WAYLAND_DISPLAY")),
+        Some(&Some(OsStr::new(display)))
+    );
+}
+
+#[test]
+fn session_commands_isolate_wayland_env_and_clear_desktop_vars() {
+    use std::ffi::OsStr;
+    use std::path::Path;
+    use support::pikr::pikr_command;
+    use support::sway::{
+        SessionEnv,
+        hold_keyboard_command,
+    };
+    use support::wtype::wtype_command;
+
+    let runtime_dir = Path::new("/tmp/pikr-test-runtime");
+    let config_dir = Path::new("/tmp/pikr-test-runtime/config");
+    let state_dir = Path::new("/tmp/pikr-test-runtime/state");
+    let cache_dir = Path::new("/tmp/pikr-test-runtime/cache");
+    let display = "wayland-7";
+    let session = SessionEnv {
+        runtime_dir,
+        config_dir,
+        state_dir,
+        cache_dir,
+        display,
+    };
+
+    let pikr_cmd = pikr_command(Path::new("/bin/pikr"), &session, &["--dmenu"], false, &[]);
+    let wtype_cmd = wtype_command(
+        runtime_dir,
+        display,
+        &["-k".to_owned(), "Return".to_owned()],
+    );
+    let hold_cmd = hold_keyboard_command(runtime_dir, display);
+
+    assert_session_env_isolated(&pikr_cmd, runtime_dir, display);
+    assert_session_env_isolated(&wtype_cmd, runtime_dir, display);
+    assert_session_env_isolated(&hold_cmd, runtime_dir, display);
+
+    let pikr_envs = env_map(&pikr_cmd);
+    assert_eq!(
+        pikr_envs.get(OsStr::new("CRCBL_SHELL")),
+        Some(&Some(OsStr::new("wayland")))
+    );
+    assert_eq!(
+        pikr_envs.get(OsStr::new("XDG_CACHE_HOME")),
+        Some(&Some(cache_dir.as_os_str()))
+    );
+    assert_eq!(
+        pikr_envs.get(OsStr::new("XDG_CONFIG_HOME")),
+        Some(&Some(config_dir.as_os_str()))
+    );
+    assert_eq!(
+        pikr_envs.get(OsStr::new("XDG_STATE_HOME")),
+        Some(&Some(state_dir.as_os_str()))
+    );
+}
+
+#[test]
+fn pikr_command_lets_caller_env_overrides_win() {
+    use std::ffi::OsStr;
+    use std::path::Path;
+    use support::pikr::pikr_command;
+    use support::sway::SessionEnv;
+
+    let runtime_dir = Path::new("/tmp/pikr-test-runtime");
+    let config_dir = Path::new("/tmp/pikr-test-runtime/config");
+    let state_dir = Path::new("/tmp/pikr-test-runtime/state");
+    let cache_dir = Path::new("/tmp/pikr-test-runtime/cache");
+    let session = SessionEnv {
+        runtime_dir,
+        config_dir,
+        state_dir,
+        cache_dir,
+        display: "wayland-7",
+    };
+
+    let pikr_cmd = pikr_command(
+        Path::new("/bin/pikr"),
+        &session,
+        &["--dmenu"],
+        true,
+        &[
+            ("CRCBL_SHELL", "x11"),
+            ("XDG_CACHE_HOME", "/custom/cache"),
+            ("DISPLAY", ":99"),
+        ],
+    );
+    let envs = env_map(&pikr_cmd);
+    assert_eq!(
+        envs.get(OsStr::new("CRCBL_SHELL")),
+        Some(&Some(OsStr::new("x11")))
+    );
+    assert_eq!(
+        envs.get(OsStr::new("XDG_CACHE_HOME")),
+        Some(&Some(OsStr::new("/custom/cache")))
+    );
+    assert_eq!(
+        envs.get(OsStr::new("DISPLAY")),
+        Some(&Some(OsStr::new(":99")))
+    );
+    assert_eq!(
+        envs.get(OsStr::new("XDG_CONFIG_HOME")),
+        Some(&Some(config_dir.as_os_str()))
+    );
+    assert_eq!(
+        envs.get(OsStr::new("XDG_STATE_HOME")),
+        Some(&Some(state_dir.as_os_str()))
+    );
+    assert_eq!(envs.get(OsStr::new("WAYLAND_SOCKET")), Some(&None));
+    assert_eq!(
+        envs.get(OsStr::new("DBUS_SESSION_BUS_ADDRESS")),
+        Some(&None)
+    );
+}

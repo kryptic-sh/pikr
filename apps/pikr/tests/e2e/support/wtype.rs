@@ -1,7 +1,11 @@
 //! Thin wrapper around the `wtype` CLI for driving keyboard input into the
 //! sway headless session.
 
-use super::sway::Sway;
+use super::sway::{
+    Sway,
+    apply_session_env,
+};
+use std::path::Path;
 use std::process::Command;
 
 /// Named keys for `wtype -k`. Extend the enum as new tests need additional
@@ -61,13 +65,11 @@ impl<'a> Wtype<'a> {
         self
     }
 
-    /// Execute the wtype command, propagating the wayland env vars from `sway`.
+    /// Execute the wtype command, isolated to `sway`'s Wayland session.
     ///
-    /// Panics if wtype exits non-zero or cannot be spawned.
+    /// Returns an error if `wtype` cannot be spawned or exits non-zero.
     pub fn send(self) -> Result<(), String> {
-        let status = Command::new("wtype")
-            .args(&self.args)
-            .envs(self.sway.env_vars())
+        let status = wtype_command(&self.sway.runtime_dir, &self.sway.display, &self.args)
             .status()
             .map_err(|e| format!("wtype spawn failed: {e}"))?;
 
@@ -77,4 +79,13 @@ impl<'a> Wtype<'a> {
             Err(format!("wtype exited with {status}"))
         }
     }
+}
+
+/// Build the `wtype` command isolated to the Wayland session at
+/// `runtime_dir` / `display`.
+pub fn wtype_command(runtime_dir: &Path, display: &str, args: &[String]) -> Command {
+    let mut cmd = Command::new("wtype");
+    cmd.args(args);
+    apply_session_env(&mut cmd, runtime_dir, display);
+    cmd
 }

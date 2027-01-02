@@ -24,9 +24,10 @@ cargo test --release --test startup_gate -- --nocapture
 cargo publish -p pikr --locked --dry-run
 ```
 
-On a desktop, run the test commands with `CRCBL_SHELL=wayland` and a scratch
-`XDG_CACHE_HOME`: the e2e harness sets neither, and pikr otherwise falls back to
-the live X11 display.
+The e2e harness isolates all three spawns (`pikr`, `wtype`, and the held virtual
+keyboard) to the headless Sway session by removing `DISPLAY`, `WAYLAND_SOCKET`,
+and `DBUS_SESSION_BUS_ADDRESS`, and gives `pikr` `CRCBL_SHELL=wayland` plus
+scratch `XDG_CACHE_HOME`, `XDG_STATE_HOME`, and `XDG_CONFIG_HOME` directories.
 
 - CI also smoke-runs the release binary, lints FreeBSD and fuzzes `fuzz/`, its
   own workspace: seed with `sh fuzz/seed-corpus.sh`, format with
