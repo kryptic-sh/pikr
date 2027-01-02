@@ -14,6 +14,8 @@ use super::{
 use anyhow::Result;
 
 #[cfg(unix)]
+mod exec_line;
+#[cfg(unix)]
 mod unix_impl;
 
 // Win32 icon-extraction helper — only compiled and linked on Windows.
@@ -28,7 +30,7 @@ pub use windows_impl::launch;
 
 // The `.desktop` `Exec=` parser, for tests and the fuzz targets.
 #[cfg(unix)]
-pub use unix_impl::parse_exec;
+pub use exec_line::parse_exec;
 
 #[cfg(windows)]
 pub(crate) use windows_impl::ComApartment;
