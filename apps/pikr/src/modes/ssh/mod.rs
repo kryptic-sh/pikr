@@ -361,7 +361,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_simple_host_block() {
+    fn simple_host_block_parses_hostname_and_user() {
         let input = "Host foo\n    HostName bar.example\n    User alice\n";
         let entries = parse_config(input, &Terminal::simple("xterm"));
         assert_eq!(entries.len(), 1);
@@ -416,7 +416,7 @@ mod tests {
     }
 
     #[test]
-    fn host_with_only_hostname() {
+    fn host_with_only_hostname_uses_it_as_description() {
         let input = "Host bastion\n    HostName 10.0.0.1\n";
         let entries = parse_config(input, &Terminal::simple("xterm"));
         assert_eq!(entries.len(), 1);
