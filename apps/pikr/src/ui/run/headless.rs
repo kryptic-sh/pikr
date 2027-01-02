@@ -775,7 +775,7 @@ fn kb_custom_bindings_exit_with_their_codes() {
 }
 
 #[test]
-fn kb_custom_confirm_card() {
+fn kb_custom_confirm_card_prompts_before_exiting() {
     let bound = || with_bindings(fruit(), &["Right=Forget?"]);
     assert_eq!(
         run(picker(bound(), "ban"), &[key(RIGHT), key(RETURN)]),
